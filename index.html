@@ -18,9 +18,10 @@
 :root{color-scheme:light dark;--bg:light-dark(#f3f4f1,#0d1419);--card:light-dark(#ffffff,#16212a);--ink:light-dark(#10181f,#e8ecef);--mute:light-dark(#5b6670,#93a1ad);--line:light-dark(#dde1dc,#26333e);--acc:#ff5a1f;--accInk:#fff;--ok:light-dark(#1f7a4d,#5fd39a);--warn:light-dark(#a35400,#ffb26b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+html{overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;max-width:100vw;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 h1,h2,h3{line-height:1.1;margin:0}h2{font-size:22px}h3{font-size:17px}
-main{max-width:760px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px}
+main{max-width:760px;margin:0 auto;padding:12px 16px 24px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
 .muted{color:var(--mute);font-size:14px}.right{text-align:right}.nowrap{white-space:nowrap}
 label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
@@ -39,20 +40,31 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 <body>
 
 <style>
-nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:600}
-nav.tabs a[hidden]{display:none}nav.tabs a svg{width:22px;height:22px}nav.tabs a.on{color:var(--acc)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100vw;overflow:hidden;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:60px;min-width:0;padding:0 2px;color:var(--mute);text-decoration:none;font-size:12px;line-height:1.2;font-weight:600}
+nav.tabs a span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav.tabs a[hidden]{display:none}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 </style>
+<style>
+.clocks{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--ink);color:var(--bg);padding:max(6px,env(safe-area-inset-top)) 8px 6px;text-align:center}
+.clocks div{min-width:0}.clocks small{display:block;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clocks b{font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+</style>
+<div class="clocks" aria-label="Heures">
+  <div><small>UTC</small><b id="clkUtc">--:--</b></div>
+  <div><small id="clkCnyL">Canaries</small><b id="clkCny">--:--</b></div>
+  <div><small id="clkParL">Paris</small><b id="clkPar">--:--</b></div>
+</div>
 <main id="app"><p class="muted">Chargement…</p></main>
 <nav class="tabs" id="tabs">
-  <a href="#vols" data-v="vols" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-20-6 4 6-4 6z"/></svg>Vols</a>
-  <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Facturation</a>
-  <a href="#debriefs" data-v="debriefs" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Débriefs</a>
-  <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg>Météo</a>
-  <a href="#heures" data-v="heures"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Heures</a>
-  <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Réglages</a>
+  <a href="#vols" data-v="vols" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-20-6 4 6-4 6z"/></svg><span>Vols</span></a>
+  <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Facturation</span></a>
+  <a href="#debriefs" data-v="debriefs" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Débriefs</span></a>
+  <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg><span>Météo</span></a>
+  <a href="#heures" data-v="heures"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><span>Heures</span></a>
+  <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Réglages</span></a>
 </nav>
 <div class="toast" id="toast"></div>
 
@@ -1047,7 +1059,7 @@ function viewSettings() {
       <label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       <button class="danger" data-act="reset">Tout effacer</button></div>
   </div>
-  <p class="muted">Flight Instructor tools · v10</p>`;
+  <p class="muted">Flight Instructor tools · v11</p>`;
 }
 
 // ---------- Router ----------
@@ -1219,6 +1231,25 @@ document.addEventListener('keydown', e => {
 
 window.addEventListener('hashchange', () => { ui.viewDebrief = ui.editDebrief ? ui.viewDebrief : null; render(); });
 render();
+
+// ---------- Clocks ----------
+function tzTime(tz) { return new Date().toLocaleTimeString('fr-FR', {timeZone: tz, hour: '2-digit', minute: '2-digit'}); }
+function tzOffset(tz) {
+  const p = new Intl.DateTimeFormat('en-GB', {timeZone: tz, timeZoneName: 'shortOffset'}).formatToParts(new Date()).find(x => x.type === 'timeZoneName');
+  const v = p ? p.value.replace('GMT', '') : '';
+  return v ? 'UTC' + v : 'UTC';
+}
+function tickClocks() {
+  try {
+    $('#clkUtc').textContent = tzTime('UTC');
+    $('#clkCny').textContent = tzTime('Atlantic/Canary');
+    $('#clkPar').textContent = tzTime('Europe/Paris');
+    $('#clkCnyL').textContent = `Canaries (${tzOffset('Atlantic/Canary')})`;
+    $('#clkParL').textContent = `Paris (${tzOffset('Europe/Paris')})`;
+  } catch (e) {}
+}
+tickClocks();
+setInterval(tickClocks, 5000);
 
 // Ask the browser not to evict local data, and register the offline cache
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
