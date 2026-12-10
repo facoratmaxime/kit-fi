@@ -185,20 +185,44 @@ const GCLB_NOIAP = {iap: false, dh: null, vis: null, msa: 2000, verified: true,
   note: 'Pas d’approche aux instruments : la procédure « ILS GPS SIM 07 » est simulée, réservée à l’entraînement de jour en VMC. Dégagement possible seulement avec plafond ≥ 2 000 ft (ou altitude mini de sécurité IFR) et visi ≥ 5 km.'};
 // IFR aerodromes per client. ILS values are standard CAT I minima (DH 200 ft, RVR 550 m), to confirm on each approach chart.
 const ILS_STD = {iap: true, apps: [{name: 'ILS', rwy: null, dh: 200, vis: 550}], verified: false, note: 'ILS CAT I standard, à confirmer sur l’IAC'};
+// Category A minima read on the AIP charts (SIA eAIP and ENAIRE AIP, AIRAC 26 NOV 2026).
+// Spanish charts give OCA/H only: DH = OCH, RVR chosen conservatively (DH < 300 ft: 800 m, < 450 ft: 1 200 m, else 1 500 m), to check.
+const GA_ACCESS = ' Accès aviation légère soumis à restrictions (PPR, créneaux) : vérifier avant de le retenir en dégagement.';
+const ES_RVR = ' RVR non publiée sur la carte espagnole : valeur prudente retenue, à vérifier avec la table EASA.';
+const CHART_ADS = {
+  LFPO: {iap: true, verified: true, apps: [{name: 'ILS 06', rwy: 62, dh: 200, vis: 550}, {name: 'ILS 25', rwy: 254, dh: 200, vis: 550}],
+    note: 'IAC cat. A : ILS 06 DA 490 (DH 200) RVR 550 ; ILS 25 DH 200 RVR 550 ; ILS 24 DH 200 RVR 750.' + GA_ACCESS},
+  LFPB: {iap: true, verified: true, apps: [{name: 'ILS 27', rwy: 266, dh: 200, vis: 750}, {name: 'ILS 07', rwy: 66, dh: 390, vis: 1400}],
+    note: 'IAC cat. A : ILS 27 DA 370 (DH 200) RVR 750 ; ILS 07 DA 550 (DH 390) RVR 1 400.' + GA_ACCESS},
+  LFPG: {iap: true, verified: true, apps: [{name: 'ILS 26L', rwy: 266, dh: 200, vis: 550}, {name: 'ILS 08R', rwy: 86, dh: 200, vis: 550}],
+    note: 'IAC cat. A : ILS 26L DA 520 (DH 200) RVR 550 ; ILS 08R DA 540 (DH 200) RVR 550.' + GA_ACCESS},
+  LFOB: {iap: true, verified: true, apps: [{name: 'ILS Y 12', rwy: 125, dh: 200, vis: 750}, {name: 'RNP 30 LPV', rwy: 305, dh: 200, vis: 550}],
+    note: 'IAC cat. A : ILS Y 12 DA 560 (DH 200) RVR 750 ; RNP 30 LPV DA 500 (DH 200) RVR 550.'},
+  GCLP: {iap: true, verified: true, apps: [{name: 'ILS Z 03L', rwy: 25, dh: 295, vis: 800}, {name: 'ILS Z 21R', rwy: 205, dh: 300, vis: 1200}],
+    note: 'IAC cat. A : ILS Z 03L OCA 372 / OCH 295 ; ILS Z 21R OCA 332 / OCH 300.' + ES_RVR},
+  GCTS: {iap: true, verified: true, apps: [{name: 'ILS Z 07', rwy: 72, dh: 231, vis: 800}, {name: 'ILS Z 25', rwy: 252, dh: 219, vis: 800}],
+    note: 'IAC cat. A : ILS Z 07 OCA 419 / OCH 231 (remise de gaz 2,5 %, 220 ft à 3 %) ; ILS Z 25 OCA 427 / OCH 219.' + ES_RVR},
+  GCXO: {iap: true, verified: true, apps: [{name: 'ILS Z 12', rwy: 114, dh: 309, vis: 1200}, {name: 'ILS Z 30', rwy: 294, dh: 416, vis: 1200}],
+    note: 'IAC cat. A : ILS Z 12 OCA 2371 / OCH 309 ; ILS Z 30 OCA 2423 / OCH 416 (2,5 %, 322 ft à 4 %).' + ES_RVR},
+  GCFV: {iap: true, verified: true, apps: [{name: 'ILS Z 01', rwy: 10, dh: 235, vis: 800}, {name: 'RNP Z 19 LPV', rwy: 190, dh: 560, vis: 1500}],
+    note: 'IAC cat. A : ILS Z 01 OCA 272 / OCH 235 ; RNP Z 19 LPV OCA 640 / OCH 560 (2,5 %).' + ES_RVR},
+  GCRR: {iap: true, verified: true, apps: [{name: 'ILS 03', rwy: 30, dh: 421, vis: 1200}, {name: 'Circling 21 (VPT)', rwy: 210, dh: 1660, vis: 1500}],
+    note: 'IAC cat. A : ILS 03 OCA 439 / OCH 421 ; pas d’approche directe en 21 : circling VPT RWY 21, OCH 1 660.' + ES_RVR}
+};
 const IFR_DEFAULTS = {
   astonfly: {dest: 'LFPN', ads: [
     {id: 'LFPN', name: 'Toussus-le-Noble', lat: 48.7519, lon: 2.1061, ...LFPN_ILS},
-    {id: 'LFPO', name: 'Paris-Orly', lat: 48.7233, lon: 2.3794, ...ILS_STD},
-    {id: 'LFPB', name: 'Paris-Le Bourget', lat: 48.9694, lon: 2.4414, ...ILS_STD},
-    {id: 'LFPG', name: 'Paris-CDG', lat: 49.0097, lon: 2.5478, ...ILS_STD},
-    {id: 'LFOB', name: 'Beauvais-Tillé', lat: 49.4544, lon: 2.1128, ...ILS_STD},
+    {id: 'LFPO', name: 'Paris-Orly', lat: 48.7233, lon: 2.3794, ...CHART_ADS.LFPO},
+    {id: 'LFPB', name: 'Paris-Le Bourget', lat: 48.9694, lon: 2.4414, ...CHART_ADS.LFPB},
+    {id: 'LFPG', name: 'Paris-CDG', lat: 49.0097, lon: 2.5478, ...CHART_ADS.LFPG},
+    {id: 'LFOB', name: 'Beauvais-Tillé', lat: 49.4544, lon: 2.1128, ...CHART_ADS.LFOB},
     {id: 'LFPT', name: 'Pontoise', lat: 49.0966, lon: 2.0408, ...LFPT_RNP}]},
   canavia: {dest: 'GCLP', ads: [
-    {id: 'GCLP', name: 'Gran Canaria', lat: 27.9319, lon: -15.3866, ...GCLP_ILS},
-    {id: 'GCTS', name: 'Tenerife Sur', lat: 28.0445, lon: -16.5725, ...ILS_STD},
-    {id: 'GCXO', name: 'Tenerife Norte', lat: 28.4827, lon: -16.3415, ...ILS_STD},
-    {id: 'GCFV', name: 'Fuerteventura', lat: 28.4527, lon: -13.8638, ...ILS_STD},
-    {id: 'GCRR', name: 'Lanzarote', lat: 28.9455, lon: -13.6052, ...ILS_STD},
+    {id: 'GCLP', name: 'Gran Canaria', lat: 27.9319, lon: -15.3866, ...CHART_ADS.GCLP},
+    {id: 'GCTS', name: 'Tenerife Sur', lat: 28.0445, lon: -16.5725, ...CHART_ADS.GCTS},
+    {id: 'GCXO', name: 'Tenerife Norte', lat: 28.4827, lon: -16.3415, ...CHART_ADS.GCXO},
+    {id: 'GCFV', name: 'Fuerteventura', lat: 28.4527, lon: -13.8638, ...CHART_ADS.GCFV},
+    {id: 'GCRR', name: 'Lanzarote', lat: 28.9455, lon: -13.6052, ...CHART_ADS.GCRR},
     {id: 'GCLB', name: 'El Berriel', lat: 27.7825, lon: -15.5072, ...GCLB_NOIAP}]}
 };
 // Default regulatory deadlines (dates filled in by the user)
@@ -276,11 +300,15 @@ function migrate(s) {
   if (!s.solo) s.solo = {tdp: 1200, elev: 538, xwind: 15};
   if (!s.wb) { const p = {id: 'wb1', reg: '', ...JSON.parse(JSON.stringify(WB_TEMPLATES.c172s)), empty: {w: 0, arm: 0}, verified: false}; s.wb = {profiles: [p], sel: p.id, load: {}, inKg: true, inL: true}; }
   for (const pr of WB_PRESETS) if (!s.wb.profiles.some(x => x.id === pr.id)) s.wb.profiles.push(JSON.parse(JSON.stringify(pr)));
-  if (!s.ifr) { s.ifr = JSON.parse(JSON.stringify(IFR_DEFAULTS)); s.ifrVer = 2; }
+  if (!s.ifr) { s.ifr = JSON.parse(JSON.stringify(IFR_DEFAULTS)); s.ifrVer = 3; }
   if ((s.ifrVer || 0) < 2) {
     const put = (site, id, data) => { const a = (s.ifr[site].ads || []).find(x => x.id === id); if (a) { delete a.dh; delete a.vis; Object.assign(a, JSON.parse(JSON.stringify(data))); } };
     put('astonfly', 'LFPN', LFPN_ILS); put('astonfly', 'LFPT', LFPT_RNP); put('canavia', 'GCLP', GCLP_ILS);
     s.ifrVer = 2;
+  }
+  if (s.ifrVer < 3) {
+    for (const site of ['astonfly', 'canavia']) for (const a of s.ifr[site].ads || []) if (CHART_ADS[a.id]) { delete a.dh; delete a.vis; Object.assign(a, JSON.parse(JSON.stringify(CHART_ADS[a.id]))); }
+    s.ifrVer = 3;
   }
   { const a = (s.ifr.canavia.ads || []).find(x => x.id === 'GCLB'); if (a && !a.verified) Object.assign(a, GCLB_NOIAP); }
   if (!Array.isArray(s.deadlines)) s.deadlines = DL_DEFAULTS.map((name, i) => ({id: 'dl' + i, name, date: '', note: ''}));
@@ -1727,7 +1755,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v25</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v26</p>`;
 }
 
 
