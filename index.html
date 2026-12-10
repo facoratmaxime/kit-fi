@@ -76,6 +76,15 @@ pre.out{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace
 .cat.VFR{background:#1f8a4c}.cat.MVFR{background:#2463c9}.cat.IFR{background:#c62828}.cat.LIFR{background:#a1269c}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 4px 4px 12px;font-weight:700;font-size:14px}
+.site{border-top:1px solid var(--line);padding:12px 0}.site:first-of-type{border-top:0}
+.site .pct{font-size:clamp(28px,8vw,40px);font-weight:800;line-height:1;white-space:nowrap}
+.verdict{display:inline-block;font-size:12px;font-weight:800;padding:3px 8px;border-radius:6px;color:#fff}
+.v-ok{background:#1f8a4c}.v-mid{background:#b26a00}.v-ko{background:#c62828}.v-na{background:#6b7480}
+.tl{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:8px 0 2px}.tl i{height:14px;border-radius:3px;display:block}
+.tl .g{background:#1f8a4c}.tl .a{background:#e0a100}.tl .r{background:#c62828}.tl .n{background:var(--line)}
+.tlx{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+ul.fx{margin:6px 0 0;padding-left:18px;font-size:14px}ul.fx li{margin:2px 0}
+.mins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .chip button{min-height:32px;padding:2px 10px;border:0;background:none;color:var(--mute)}
 </style>
 
@@ -154,7 +163,7 @@ function defaults() {
       {id: 'capaero', name: 'Cap Aéro', mode: 'hourly', rate: 0, briefH: 0, briefPct: 0, vat: 20, template: 'standard'}
     ],
     flights: [], debriefs: [],
-    wx: {stations: ['LFPN', 'LFPV', 'LFPO', 'GCXO', 'GCTS'], key: ''},
+    wx: {stations: ['LFPN', 'LFPV', 'LFPO', 'GCXO', 'GCTS'], key: '', min: {vis: 5000, ceil: 1500, gust: 25}},
     checklist: ['Débrief saisi dans Flightlogger', 'Heures reportées au carnet de vol',
       'État de l’avion et remarques transmis', 'Prochain objectif fixé avec l’élève']
   };
@@ -162,6 +171,7 @@ function defaults() {
 // Brings data saved by older versions up to date
 function migrate(s) {
   if (!s.wx) s.wx = {stations: ['LFPN', 'LFPV', 'LFPO', 'GCXO', 'GCTS'], key: ''};
+  if (!s.wx.min) s.wx.min = {vis: 5000, ceil: 1500, gust: 25};
   for (const c of s.clients) {
     if (!c.mode) c.mode = 'hourly';
     if (c.id === 'astonfly' && !c.tiers && !c.rate) Object.assign(c, ASTONFLY_TIERS, {vat: 20});
@@ -465,7 +475,7 @@ async function fetchWx() {
   if (!S.wx.stations.length) return;
   wxState.loading = true; wxState.error = ''; wxState.lastTry = Date.now(); render();
   try {
-    const ids = S.wx.stations.join(','), headers = {'X-API-Key': S.wx.key};
+    const ids = [...new Set([...S.wx.stations, ...VFR_SITES.flatMap(x => x.refs)])].join(','), headers = {'X-API-Key': S.wx.key};
     const [rm, rt] = await Promise.all([
       fetch(`https://api.checkwx.com/metar/${ids}/decoded`, {headers}),
       fetch(`https://api.checkwx.com/taf/${ids}/decoded`, {headers})
@@ -493,6 +503,192 @@ async function fetchWx() {
   if (current() === 'meteo') render();
 }
 
+// ---------- VFR estimate from METAR + TAF ----------
+// Departure fields; LFPZ and LFPL may have no reports, so nearby stations serve as references, in order.
+const VFR_SITES = [
+  {id: 'LFPN', name: 'Toussus-le-Noble', refs: ['LFPN', 'LFPV', 'LFPO']},
+  {id: 'LFPZ', name: 'Saint-Cyr-l’École', refs: ['LFPZ', 'LFPN', 'LFPV']},
+  {id: 'LFPL', name: 'Lognes', refs: ['LFPL', 'LFPO', 'LFPB']}
+];
+const WX_RE = /^(\+|-|VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)*$/;
+
+// Extracts wind, visibility, weather and clouds from report tokens; only elements present are returned
+function parseElems(tokens) {
+  const e = {};
+  let visDone = false;
+  for (const t of tokens) {
+    let m;
+    if (t === 'CAVOK') { e.vis = 9999; e.clouds = []; e.wx = []; visDone = true; continue; }
+    if (['NSC', 'SKC', 'CLR', 'NCD'].includes(t)) { e.clouds = []; continue; }
+    if (t === 'NSW') { e.wx = []; continue; }
+    if ((m = t.match(/^(VRB|\d{3}|\/\/\/)(\d{2,3}|\/\/)(G(\d{2,3}))?(KT|MPS)$/))) {
+      const k = m[5] === 'MPS' ? 1.944 : 1;
+      e.wind = Math.round((+m[2] || 0) * k); e.gust = m[4] ? Math.round(+m[4] * k) : 0; continue;
+    }
+    if (!visDone && (m = t.match(/^(\d{4})(NDV)?$/))) { e.vis = +m[1]; visDone = true; continue; }
+    if ((m = t.match(/^(FEW|SCT|BKN|OVC)(\d{3}|\/\/\/)(CB|TCU|\/\/\/)?$/))) {
+      (e.clouds = e.clouds || []).push({c: m[1], h: m[2] === '///' ? null : +m[2] * 100, cb: m[3] === 'CB' || m[3] === 'TCU'}); continue;
+    }
+    if ((m = t.match(/^VV(\d{3}|\/\/\/)$/))) { (e.clouds = e.clouds || []).push({c: 'VV', h: m[1] === '///' ? 0 : +m[1] * 100}); continue; }
+    if (t.length >= 2 && !/^\d/.test(t) && WX_RE.test(t)) { (e.wx = e.wx || []).push(t); continue; }
+  }
+  return e;
+}
+
+const ceilingOf = cl => (cl || []).filter(x => ['BKN', 'OVC', 'VV'].includes(x.c) && x.h != null).reduce((c, x) => Math.min(c, x.h), Infinity);
+
+// Returns the reasons why a set of conditions is below the user's VFR minima (empty = OK)
+function vfrIssues(c, min) {
+  const r = [], wx = (c.wx || []).join(' ');
+  if (c.vis != null && c.vis < min.vis) r.push(`visi ${c.vis} m`);
+  const ceil = ceilingOf(c.clouds);
+  if (ceil < min.ceil) r.push(`plafond ${ceil} ft`);
+  if (/TS/.test(wx)) r.push('orage');
+  if (/FZ/.test(wx)) r.push('précip. verglaçantes');
+  if (/(^|\s)\+/.test(wx)) r.push('précip. fortes');
+  if ((c.clouds || []).some(x => x.cb)) r.push('CB/TCU');
+  if (Math.max(c.gust || 0, c.wind || 0) > min.gust) r.push(`vent ${c.gust ? c.wind + 'G' + c.gust : c.wind} kt`);
+  return r;
+}
+
+// DDHH (+ minutes) to a UTC timestamp, in the month closest to the reference date
+function tafTime(ddhh, ref, mm) {
+  const d = +ddhh.slice(0, 2), h = +ddhh.slice(2, 4), y = ref.getUTCFullYear(), mo = ref.getUTCMonth();
+  let t = Date.UTC(y, mo, d, h, +(mm || 0));
+  if (t - ref.getTime() < -15 * 864e5) t = Date.UTC(y, mo + 1, d, h, +(mm || 0));
+  if (t - ref.getTime() > 15 * 864e5) t = Date.UTC(y, mo - 1, d, h, +(mm || 0));
+  return t;
+}
+
+function parseTaf(raw, now) {
+  const tk = String(raw).replace(/=/g, '').trim().split(/\s+/), ref = new Date(now);
+  let i = 0;
+  while (i < tk.length && /^(TAF|AMD|COR|RTD)$/.test(tk[i])) i++;
+  i++; // station
+  if (/^\d{6}Z$/.test(tk[i] || '')) i++;
+  const v = (tk[i] || '').match(/^(\d{4})\/(\d{4})$/);
+  if (!v) return null;
+  const from = tafTime(v[1], ref), to = tafTime(v[2], ref);
+  i++;
+  const groups = [];
+  let cur = {type: 'BASE', from, to, p: 1, tokens: []};
+  for (; i < tk.length; i++) {
+    const t = tk[i];
+    let m;
+    if ((m = t.match(/^FM(\d{4})(\d{2})$/))) { groups.push(cur); cur = {type: 'FM', from: tafTime(m[1], ref, m[2]), to, p: 1, tokens: []}; continue; }
+    if (t === 'BECMG' || t === 'TEMPO' || /^PROB\d{2}$/.test(t)) {
+      groups.push(cur);
+      let type = t, pr = 1;
+      if (t.startsWith('PROB')) { pr = +t.slice(4) / 100; type = 'PROB'; if (tk[i + 1] === 'TEMPO') { type = 'PROBTEMPO'; i++; } }
+      const per = (tk[i + 1] || '').match(/^(\d{4})\/(\d{4})$/);
+      let gf = from, gt = to;
+      if (per) { gf = tafTime(per[1], ref); gt = tafTime(per[2], ref); i++; }
+      cur = {type, from: gf, to: gt, p: pr, tokens: []};
+      continue;
+    }
+    cur.tokens.push(t);
+  }
+  groups.push(cur);
+  for (const g of groups) g.e = parseElems(g.tokens);
+  return {from, to, groups};
+}
+
+// Prevailing conditions at time t, plus weighted alternative scenarios (TEMPO, PROB, BECMG in transition)
+function tafScenarios(taf, t) {
+  if (!taf || t < taf.from || t >= taf.to) return null;
+  let prev = {};
+  const over = [];
+  for (const g of taf.groups) {
+    if (g.type === 'BASE') { prev = {...prev, ...g.e}; continue; }
+    if (g.type === 'FM') { if (t >= g.from) prev = {...g.e}; continue; }
+    if (g.type === 'BECMG') {
+      if (t >= g.to) prev = {...prev, ...g.e};
+      else if (t >= g.from) over.push({w: 0.5, s: {...prev, ...g.e}, g});
+      continue;
+    }
+    if (t >= g.from && t < g.to) over.push({w: g.type === 'TEMPO' ? 0.4 : g.type === 'PROBTEMPO' ? g.p * 0.4 : g.p, s: {...prev, ...g.e}, g});
+  }
+  return {prev, over};
+}
+
+function pFromTaf(sc, min) {
+  let bad = 0, good = 0;
+  for (const o of sc.over) { if (vfrIssues(o.s, min).length) bad += o.w; else good += o.w; }
+  return vfrIssues(sc.prev, min).length ? Math.min(1, good) : Math.max(0, 1 - Math.min(1, bad));
+}
+
+const hhmmZ = t => { const d = new Date(t); return pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + 'Z'; };
+const groupLabel = g => (g.type === 'PROBTEMPO' ? `PROB${Math.round(g.p * 100)} TEMPO` : g.type === 'PROB' ? `PROB${Math.round(g.p * 100)}` : g.type) + ` ${hhmmZ(g.from)}–${hhmmZ(g.to)}`;
+const localHm = t => new Date(t).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
+
+// Heuristic: the current METAR weighs most at first and fades out over 90 minutes, the TAF takes over.
+// Without a valid TAF the forecast part counts as 50 % (unknown).
+function vfrEstimate(site, now) {
+  const min = S.wx.min;
+  const mSt = site.refs.find(id => wxCache.metar[id] && wxCache.metar[id].raw);
+  const tSt = site.refs.find(id => wxCache.taf[id]);
+  let nowOk = null;
+  const factors = [];
+  if (mSt) {
+    const m = wxCache.metar[mSt], age = m.obs ? (now - Date.parse(m.obs)) / 60000 : 0;
+    if (age <= 90) {
+      const tk = m.raw.split(/\s+/), end = tk.findIndex(x => ['NOSIG', 'TEMPO', 'BECMG', 'RMK'].includes(x));
+      const iss = vfrIssues(parseElems(end < 0 ? tk : tk.slice(0, end)), min);
+      nowOk = !iss.length;
+      if (iss.length) factors.push(`Actuellement (${mSt}) : ${iss.join(', ')}`);
+    }
+  }
+  const taf = tSt ? parseTaf(wxCache.taf[tSt], now) : null;
+  if (nowOk == null && !taf) return {site, none: true};
+  const slots = [], seen = new Set();
+  let tafUsed = false;
+  for (let k = 0; k < 8; k++) {
+    const dt = k * 15 + 7.5, t = now + dt * 60000, sc = tafScenarios(taf, t);
+    let pt = 0.5;
+    if (sc) {
+      tafUsed = true; pt = pFromTaf(sc, min);
+      const pi = vfrIssues(sc.prev, min);
+      if (pi.length) seen.add(`Prévu (${tSt}) : ${pi.join(', ')}`);
+      for (const o of sc.over) { const iss = vfrIssues(o.s, min); if (iss.length) seen.add(`${groupLabel(o.g)} : ${iss.join(', ')}`); }
+    }
+    const a = nowOk == null ? 0 : Math.max(0, 1 - dt / 90);
+    slots.push(a * (nowOk ? 1 : 0) + (1 - a) * pt);
+  }
+  const p = Math.round(slots.reduce((s, x) => s + x, 0) / slots.length * 20) * 5;
+  return {site, mSt, tSt: tafUsed ? tSt : null, slots, p, nowOk, factors: [...factors, ...seen]};
+}
+
+function viewVfr() {
+  const now = Date.now(), min = S.wx.min;
+  const rows = VFR_SITES.map(site => {
+    const r = vfrEstimate(site, now);
+    if (r.none) return `<div class="site"><div class="top"><h3>${site.id} <span class="muted" style="font-weight:400">${esc(site.name)}</span></h3><span class="verdict v-na">Pas de données</span></div></div>`;
+    const v = r.p >= 80 ? ['v-ok', 'Favorable'] : r.p >= 50 ? ['v-mid', 'Incertain'] : ['v-ko', 'Défavorable'];
+    const src = [r.mSt ? `METAR ${r.mSt}` : 'METAR indisponible', r.tSt ? `TAF ${r.tSt}` : 'TAF indisponible'].join(' · ');
+    const proxy = (r.mSt && r.mSt !== site.id) || (r.tSt && r.tSt !== site.id);
+    return `<div class="site">
+      <div class="top"><h3>${site.id} <span class="muted" style="font-weight:400">${esc(site.name)}</span></h3><span class="pct">${r.p} %</span></div>
+      <span class="verdict ${v[0]}">${v[1]}</span> <span class="muted">${esc(src)}${proxy ? ' (station voisine)' : ''}</span>
+      <div class="tl" aria-hidden="true">${r.slots.map(x => `<i class="${x >= 0.8 ? 'g' : x >= 0.5 ? 'a' : 'r'}"></i>`).join('')}</div>
+      <div class="tlx"><span>${localHm(now)}</span><span>+1 h</span><span>${localHm(now + 7200000)}</span></div>
+      ${r.factors.length ? `<ul class="fx">${r.factors.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '<p class="muted" style="margin:6px 0 0">Aucun élément sous les minima sur la période.</p>'}
+    </div>`;
+  }).join('');
+  const stale = wxCache.t && Date.now() - wxCache.t > 30 * 60000;
+  return `<div class="card">
+    <div class="top"><h3>VFR · 2 prochaines heures</h3></div>
+    ${stale ? '<p class="warn">Données de plus de 30 min : actualise avant de décider.</p>' : ''}
+    ${wxCache.t ? rows : '<p class="muted">Actualise la météo pour obtenir l’estimation.</p>'}
+    <details style="margin-top:10px"><summary class="muted" style="cursor:pointer;min-height:32px">Minima utilisés : visi ≥ ${dec(min.vis)} m, plafond ≥ ${dec(min.ceil)} ft, vent ≤ ${dec(min.gust)} kt, ni orage ni CB</summary>
+      <div class="mins">
+        <div><label for="m_vis">Visi min (m)</label><input id="m_vis" data-mf="vis" inputmode="numeric" value="${min.vis}"></div>
+        <div><label for="m_ceil">Plafond min (ft)</label><input id="m_ceil" data-mf="ceil" inputmode="numeric" value="${min.ceil}"></div>
+        <div><label for="m_gust">Vent/rafale max (kt)</label><input id="m_gust" data-mf="gust" inputmode="numeric" value="${min.gust}"></div>
+      </div></details>
+    <p class="muted" style="margin:10px 0 0">Estimation indicative calculée à partir du METAR et du TAF. Elle ne remplace ni le briefing météo officiel ni la décision du commandant de bord.</p>
+  </div>`;
+}
+
 function viewWeather() {
   const st = S.wx.stations;
   const cards = st.map(id => {
@@ -509,6 +705,7 @@ function viewWeather() {
     <div class="chips">${st.map((id, i) => `<span class="chip">${esc(id)}<button data-act="wxDel" data-i="${i}" aria-label="Retirer ${esc(id)}">×</button></span>`).join('')}</div>
     ${wxState.error ? `<p class="warn">${esc(wxState.error)}</p>` : ''}
     ${wxCache.t ? `<p class="muted">Données reçues ${esc(ago(wxCache.t))} · source CheckWX. À recouper avec les sources officielles avant le vol.</p>` : ''}
+    ${S.wx.key ? viewVfr() : ''}
     ${S.wx.key ? '' : `<div class="card"><b>Clé CheckWX nécessaire.</b> <span class="muted">Crée une clé gratuite sur <a href="https://www.checkwxapi.com" target="_blank" rel="noopener">checkwxapi.com</a>, puis colle-la dans Réglages.</span></div>`}
     ${cards || '<div class="card muted">Ajoute un aérodrome avec son code OACI.</div>'}`;
 }
@@ -552,7 +749,7 @@ function viewSettings() {
       <label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       <button class="danger" data-act="reset">Tout effacer</button></div>
   </div>
-  <p class="muted">Kit FI · v3</p>`;
+  <p class="muted">Kit FI · v4</p>`;
 }
 
 // ---------- Router ----------
@@ -656,6 +853,7 @@ document.addEventListener('change', e => {
     else { const n = parseFloat(t.value.replace(',', '.')); c[k] = isNaN(n) ? 0 : n; }
     save(); toast('Enregistré');
   }
+  if (t.dataset.mf) { const n = parseInt(t.value, 10); if (n >= 0) { S.wx.min[t.dataset.mf] = n; save(); render(); } }
   if (t.id === 's_wxkey') { S.wx.key = t.value.trim(); wxCache.t = 0; save(); toast('Clé enregistrée'); }
   if (t.id === 's_ck') { S.checklist = t.value.split('\n').map(s => s.trim()).filter(Boolean); save(); toast('Checklist enregistrée'); }
   if (t.id === 'importFile' && t.files[0]) {
