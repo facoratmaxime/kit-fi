@@ -1,0 +1,26 @@
+# Every morning before 8h (Paris): tomorrow's VFR outlook from LFPN, sent to the phone via ntfy.
+# GitHub may start scheduled runs late, hence the early time: 04:15 UTC = 05:15 in winter, 06:15 in summer (Paris).
+name: Probabilité vols Astonfly
+on:
+  schedule:
+    - cron: '15 4 * * *'
+  workflow_dispatch:
+    inputs:
+      always:
+        description: 'Envoyer même si ce n’est pas favorable'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/astonfly-notify.mjs
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          ALWAYS: ${{ github.event_name == 'workflow_dispatch' && inputs.always && '1' || '0' }}
