@@ -1,0 +1,14 @@
+{
+  "name": "Kit FI – Instructeur",
+  "short_name": "Kit FI",
+  "lang": "fr",
+  "start_url": "./#vols",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#10181f",
+  "theme_color": "#10181f",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

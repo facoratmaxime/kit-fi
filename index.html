@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kit FI</title>
+<meta name="theme-color" content="#10181f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* VOICE: a pocket tool for a working flight instructor, calm and fast to use between two flights
+   IDEA: a kneeboard card: dense, legible, grouped in clear blocks
+   PICTURE: the working lists and forms themselves
+   COLOUR and TYPE: off-white board, near-black ink, hi-vis orange accent; Inter for everything
+   LAYOUT: single column up to 760px, bottom tab bar on phone */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f1,#0d1419);--card:light-dark(#ffffff,#16212a);--ink:light-dark(#10181f,#e8ecef);--mute:light-dark(#5b6670,#93a1ad);--line:light-dark(#dde1dc,#26333e);--acc:#ff5a1f;--accInk:#fff;--ok:light-dark(#1f7a4d,#5fd39a);--warn:light-dark(#a35400,#ffb26b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3{line-height:1.1;margin:0}h2{font-size:22px}h3{font-size:17px}
+main{max-width:760px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+.muted{color:var(--mute);font-size:14px}.right{text-align:right}.nowrap{white-space:nowrap}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
+textarea{min-height:70px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;min-height:44px;margin:4px 0}.chk input{width:22px;height:22px;min-height:0}
+button,.btn{font:inherit;font-size:15px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:10px 14px;min-height:44px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}button.danger{color:#d23b2b}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;color:var(--mute);text-decoration:none;font-size:13px;font-weight:600}
+nav.tabs a svg{width:22px;height:22px}nav.tabs a.on{color:var(--acc)}
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+</style>
+<main id="app"><p class="muted">Chargement…</p></main>
+<nav class="tabs" id="tabs">
+  <a href="#vols" data-v="vols"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-20-6 4 6-4 6z"/></svg>Vols</a>
+  <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Facturation</a>
+  <a href="#debriefs" data-v="debriefs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Débriefs</a>
+  <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Réglages</a>
+</nav>
+<div class="toast" id="toast"></div>
+
+<style>
+.flight{display:grid;grid-template-columns:1fr auto;gap:2px 12px}
+.flight .amt{font-weight:700;text-align:right;white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-right:4px}
+.month{margin:22px 0 4px;font-size:14px;font-weight:700;color:var(--mute)}
+table.sum{width:100%;border-collapse:collapse;font-size:15px}table.sum td{padding:6px 0;border-bottom:1px solid var(--line)}table.sum tr:last-child td{border:0;font-weight:700}
+.big{font-size:clamp(26px,7vw,38px);font-weight:800;line-height:1.05}
+.warn{color:var(--warn);font-size:14px;font-weight:600}
+.comp{border-top:1px solid var(--line);padding:10px 0}.comp:first-of-type{border-top:0}
+.comp b{font-size:15px}.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0}
+.seg label{margin:0}.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:8px;font-weight:700;color:var(--ink);cursor:pointer}
+.seg input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.seg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:1px}
+pre.out{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+.cl{border-top:1px solid var(--line);padding-top:6px;margin-top:10px}
+</style>
+
+<script>
+{
+// ---------- Constants ----------
+const KEY = 'kitfi.v1';
+const COMPS_CANAVIA = [
+  ['KNO', 'Application of knowledge'], ['PRO', 'Procedures & compliance'], ['COM', 'Communication'],
+  ['FPA', 'Flight path management – automation'], ['FPM', 'Flight path management – manual'],
+  ['LTW', 'Leadership & teamwork'], ['PSD', 'Problem solving & decision making'],
+  ['SAW', 'Situation awareness & information mgmt'], ['WLM', 'Workload management'], ['AIR', 'Airmanship']
+];
+const ITEMS_STD = ['Knowledge', 'Handling and Automation', 'Procedures', 'Situational Awareness',
+  'Workload Management', 'Problem Solving Decision Making', 'Airmanship'];
+const GRADES = {1: 'Très insuffisant', 2: 'Insuffisant', 3: 'Standard', 4: 'Au-dessus du standard', 5: 'Excellent'};
+const STD_LEVELS = ['Non observé', 'Sous le standard', 'Standard', 'Au-dessus du standard'];
+const TYPES = ['SPIC IR', 'UPRT', 'IR', 'VFR', 'Nuit', 'CRI', 'PPL', 'CPL', 'Prorogation'];
+// Astonfly: flat amount per flight depending on the block, given VAT included
+const ASTONFLY_TIERS = {mode: 'tiers', tierUnit: 'flight', tiers: [{name: 'A', ttc: 80}, {name: 'B', ttc: 100}, {name: 'C', ttc: 120}]};
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+// ---------- Helpers ----------
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const eur = n => (n || 0).toLocaleString('fr-FR', {style: 'currency', currency: 'EUR'});
+const dec = n => (n || 0).toLocaleString('fr-FR', {maximumFractionDigits: 2});
+const hm = min => Math.floor(min / 60) + 'h' + pad(Math.round(min % 60));
+const fmtDate = iso => { const [y, m, d] = String(iso).split('-'); return d + '/' + m + '/' + y; };
+const monthLabel = ym => { const [y, m] = ym.split('-'); return MONTHS[+m - 1] + ' ' + y; };
+
+// Accepts "1h30", "1:30", "1.5", "1,5" or "90m"; returns minutes or null
+function parseDur(s) {
+  s = String(s || '').trim().toLowerCase().replace(',', '.');
+  let m = s.match(/^(\d+)\s*[h:]\s*(\d{1,2})?$/);
+  if (m) return (+m[1]) * 60 + (+(m[2] || 0));
+  m = s.match(/^(\d+)\s*m(in)?$/);
+  if (m) return +m[1];
+  const n = parseFloat(s);
+  return isNaN(n) || n < 0 ? null : Math.round(n * 60);
+}
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+async function copyText(txt) {
+  try { await navigator.clipboard.writeText(txt); toast('Copié'); }
+  catch (e) { toast('Copie impossible : sélectionne le texte'); }
+}
+
+function download(name, content, type) {
+  const blob = new Blob([content], {type});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function shareText(title, text) {
+  if (navigator.share) { try { await navigator.share({title, text}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  copyText(text);
+}
+
+// ---------- State ----------
+function defaults() {
+  return {
+    v: 1,
+    clients: [
+      {id: 'canavia', name: 'Canavia', mode: 'hourly', rate: 40, briefH: 1, briefPct: 50, vat: 0, template: 'canavia'},
+      {id: 'astonfly', name: 'Astonfly', ...ASTONFLY_TIERS, rate: 0, briefH: 0, briefPct: 0, vat: 20, template: 'standard'},
+      {id: 'capaero', name: 'Cap Aéro', mode: 'hourly', rate: 0, briefH: 0, briefPct: 0, vat: 20, template: 'standard'}
+    ],
+    flights: [], debriefs: [],
+    checklist: ['Débrief saisi dans Flightlogger', 'Heures reportées au carnet de vol',
+      'État de l’avion et remarques transmis', 'Prochain objectif fixé avec l’élève']
+  };
+}
+// Brings data saved by older versions up to date
+function migrate(s) {
+  for (const c of s.clients) {
+    if (!c.mode) c.mode = 'hourly';
+    if (c.id === 'astonfly' && !c.tiers && !c.rate) Object.assign(c, ASTONFLY_TIERS, {vat: 20});
+  }
+  return s;
+}
+let S;
+try { S = migrate(JSON.parse(localStorage.getItem(KEY)) || defaults()); } catch (e) { S = defaults(); }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { toast('Enregistrement impossible sur cet appareil'); }
+}
+const client = id => S.clients.find(c => c.id === id);
+const clientName = id => (client(id) || {name: '?'}).name;
+
+// Billing for one flight with its client's rules. Return legs carry no briefing.
+// Block clients: amounts are VAT included, HT is derived from them.
+function amounts(f) {
+  const c = client(f.clientId) || {rate: 0, briefH: 0, briefPct: 0, vat: 0};
+  const fh = f.durMin / 60;
+  if (c.mode === 'tiers') {
+    const t = (c.tiers || []).find(x => x.name === f.tier);
+    const ttc = t ? t.ttc * (c.tierUnit === 'hour' ? fh : 1) : 0;
+    const ht = ttc / (1 + c.vat / 100);
+    return {fh, bh: 0, flight: ht, brief: 0, ht, vat: ttc - ht, tier: t ? t.name : null};
+  }
+  const flight = c.rate * fh;
+  const bh = f.returnLeg ? 0 : c.briefH;
+  const brief = c.rate * bh * c.briefPct / 100;
+  const ht = flight + brief;
+  return {fh, bh, flight, brief, ht, vat: ht * c.vat / 100, tier: null};
+}
+
+// UI state that is not persisted
+const ui = {editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
+
+// ---------- Views ----------
+function viewFlights() {
+  const f = ui.editFlight;
+  const regs = [...new Set(S.flights.map(x => x.reg).filter(Boolean))];
+  const students = [...new Set(S.flights.map(x => x.student).filter(Boolean))];
+  let form = '';
+  if (f) {
+    form = `<form class="card" id="flightForm">
+      <h3>${f.id ? 'Modifier le vol' : 'Nouveau vol'}</h3>
+      <div class="row">
+        <div><label for="f_date">Date</label><input id="f_date" name="date" type="date" value="${esc(f.date)}" required></div>
+        <div><label for="f_client">Client</label><select id="f_client" name="clientId">${S.clients.map(c => `<option value="${esc(c.id)}"${c.id === f.clientId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      </div>
+      <div class="row">
+        <div><label for="f_student">Élève</label><input id="f_student" name="student" list="dl_students" value="${esc(f.student)}" autocomplete="off"></div>
+        <div><label for="f_reg">Immatriculation</label><input id="f_reg" name="reg" list="dl_regs" value="${esc(f.reg)}" autocomplete="off" style="text-transform:uppercase"></div>
+      </div>
+      <div class="row">
+        <div><label for="f_type">Type de vol</label><input id="f_type" name="type" list="dl_types" value="${esc(f.type)}" autocomplete="off"></div>
+        <div><label for="f_dur">Durée (1h30, 1:30 ou 1,5)</label><input id="f_dur" name="dur" inputmode="decimal" value="${f.durMin ? hm(f.durMin) : ''}" required></div>
+      </div>
+      <div id="f_tierBox">${tierField(f.clientId, f.tier)}</div>
+      <label class="chk"><input type="checkbox" name="returnLeg"${f.returnLeg ? ' checked' : ''}> Vol retour (pas de briefing facturé)</label>
+      <label for="f_note">Note</label><textarea id="f_note" name="note">${esc(f.note)}</textarea>
+      <p class="muted" id="f_preview"></p>
+      <div class="bar"><button class="pri" type="submit">Enregistrer</button><button type="button" data-act="cancelFlight">Annuler</button></div>
+      <datalist id="dl_regs">${regs.map(r => `<option value="${esc(r)}">`).join('')}</datalist>
+      <datalist id="dl_students">${students.map(r => `<option value="${esc(r)}">`).join('')}</datalist>
+      <datalist id="dl_types">${TYPES.map(r => `<option value="${esc(r)}">`).join('')}</datalist>
+    </form>`;
+  }
+  const list = [...S.flights].sort((a, b) => b.date.localeCompare(a.date));
+  let html = '', cur = '';
+  for (const x of list) {
+    const m = x.date.slice(0, 7);
+    if (m !== cur) { cur = m; html += `<div class="month">${esc(monthLabel(m))}</div>`; }
+    const a = amounts(x);
+    html += `<div class="card flight">
+      <div><b>${esc(fmtDate(x.date))}</b> · ${esc(clientName(x.clientId))}</div>
+      <div class="amt">${eur(a.ht)}</div>
+      <div class="muted">${x.tier ? `<span class="pill">Bloc ${esc(x.tier)}</span>` : ''}${x.type ? `<span class="pill">${esc(x.type)}</span>` : ''}${esc([x.student, x.reg, x.returnLeg && 'retour'].filter(Boolean).join(' · '))}</div>
+      <div class="muted right nowrap">${hm(x.durMin)}</div>
+      <div class="bar" style="grid-column:1/-1;margin-top:6px">
+        <button data-act="editFlight" data-id="${esc(x.id)}">Modifier</button>
+        <button data-act="debriefFromFlight" data-id="${esc(x.id)}">Débrief</button>
+        <button class="danger" data-act="delFlight" data-id="${esc(x.id)}">Supprimer</button>
+      </div></div>`;
+  }
+  return `<div class="top"><h2>Vols</h2>${f ? '' : '<button class="pri" data-act="newFlight">+ Vol</button>'}</div>
+    ${form}${html || (f ? '' : '<div class="card muted">Aucun vol saisi. Commence par « + Vol ».</div>')}`;
+}
+
+function tierField(clientId, tier) {
+  const c = client(clientId);
+  if (!c || c.mode !== 'tiers') return '';
+  return `<label for="f_tier">Bloc</label><select id="f_tier" name="tier" required><option value="">Choisir…</option>${(c.tiers || []).map(t => `<option value="${esc(t.name)}"${t.name === tier ? ' selected' : ''}>Bloc ${esc(t.name)} · ${eur(t.ttc)} TTC${c.tierUnit === 'hour' ? ' / h' : ''}</option>`).join('')}</select>`;
+}
+
+function flightPreview() {
+  const fm = $('#flightForm'); if (!fm) return;
+  const d = new FormData(fm);
+  const min = parseDur(d.get('dur'));
+  if (min == null) { $('#f_preview').textContent = ''; return; }
+  const a = amounts({clientId: d.get('clientId'), durMin: min, returnLeg: !!d.get('returnLeg'), tier: d.get('tier')});
+  if ((client(d.get('clientId')) || {}).mode === 'tiers') {
+    $('#f_preview').textContent = a.tier ? `${hm(min)} · bloc ${a.tier} · ${eur(a.ht)} HT (${eur(a.ht + a.vat)} TTC)` : `${hm(min)} · choisis un bloc`;
+    return;
+  }
+  $('#f_preview').textContent = `${hm(min)} · vol ${eur(a.flight)}${a.brief ? ' + briefing ' + eur(a.brief) : ''} = ${eur(a.ht)} HT`;
+}
+
+function monthData(ym) {
+  const fl = S.flights.filter(f => f.date.startsWith(ym)).sort((a, b) => a.date.localeCompare(b.date));
+  const by = {};
+  for (const f of fl) (by[f.clientId] = by[f.clientId] || []).push(f);
+  return Object.entries(by).map(([cid, list]) => {
+    const t = {n: list.length, fh: 0, bh: 0, flight: 0, brief: 0, ht: 0, vat: 0, tiers: {}, noTier: 0};
+    for (const f of list) {
+      const a = amounts(f);
+      for (const k of ['fh', 'bh', 'flight', 'brief', 'ht', 'vat']) t[k] += a[k];
+      if (a.tier) { const b = t.tiers[a.tier] = t.tiers[a.tier] || {n: 0, fh: 0, ht: 0, ttc: 0}; b.n++; b.fh += a.fh; b.ht += a.ht; b.ttc += a.ht + a.vat; }
+      else if ((client(cid) || {}).mode === 'tiers') t.noTier++;
+    }
+    return {c: client(cid) || {id: cid, name: '?', rate: 0, briefPct: 0, vat: 0}, list, t};
+  });
+}
+
+function indyText(g, ym) {
+  const {c, t, list} = g;
+  const lines = [`${c.name} — instruction ${monthLabel(ym)}`];
+  if (c.mode === 'tiers') {
+    for (const tr of c.tiers || []) {
+      const b = t.tiers[tr.name]; if (!b) continue;
+      const unitHt = tr.ttc / (1 + c.vat / 100);
+      lines.push(c.tierUnit === 'hour'
+        ? `Vol bloc ${tr.name} : ${dec(b.fh)} h × ${eur(unitHt)} HT = ${eur(b.ht)} HT`
+        : `Vol bloc ${tr.name} : ${b.n} × ${eur(unitHt)} HT = ${eur(b.ht)} HT`);
+    }
+  } else lines.push(`Heures de vol : ${dec(t.fh)} h × ${eur(c.rate)} = ${eur(t.flight)}`);
+  if (t.brief) lines.push(`Briefing/débriefing : ${dec(t.bh)} h × ${eur(c.rate)} × ${c.briefPct} % = ${eur(t.brief)}`);
+  lines.push(`Total HT : ${eur(t.ht)}`);
+  lines.push(c.vat ? `TVA ${c.vat} % : ${eur(t.vat)} — Total TTC : ${eur(t.ht + t.vat)}` : 'Sans TVA');
+  lines.push('', 'Détail :');
+  for (const f of list) lines.push(`${fmtDate(f.date)} · ${f.tier ? 'Bloc ' + f.tier + ' · ' : ''}${f.type || 'Vol'} · ${f.student || '-'} · ${f.reg || '-'} · ${hm(f.durMin)}${f.returnLeg ? ' (retour)' : ''}`);
+  return lines.join('\n');
+}
+
+function csvFor(g) {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const head = ['Date', 'Client', 'Élève', 'Immat', 'Type', 'Bloc', 'Durée (h)', 'Vol retour', 'Briefing (h)', 'Montant vol', 'Montant briefing', 'Total HT'];
+  const rows = g.list.map(f => { const a = amounts(f);
+    return [f.date, g.c.name, f.student, f.reg, f.type, f.tier || '', dec(a.fh), f.returnLeg ? 'oui' : 'non', dec(a.bh), dec(a.flight), dec(a.brief), dec(a.ht)]; });
+  return '﻿' + [head, ...rows].map(r => r.map(q).join(';')).join('\r\n');
+}
+
+function viewBilling() {
+  const groups = monthData(ui.month);
+  const total = groups.reduce((s, g) => s + g.t.ht, 0);
+  const cards = groups.map((g, i) => `<div class="card">
+      <div class="top"><h3>${esc(g.c.name)}</h3><span class="muted">${g.t.n} vol${g.t.n > 1 ? 's' : ''}</span></div>
+      ${g.c.mode !== 'tiers' && !g.c.rate ? '<p class="warn">Taux horaire à renseigner dans Réglages</p>' : ''}
+      ${g.t.noTier ? `<p class="warn">${g.t.noTier} vol${g.t.noTier > 1 ? 's' : ''} sans bloc : à corriger dans Vols</p>` : ''}
+      <div class="big">${eur(g.t.ht)} <span class="muted" style="font-size:15px;font-weight:600">HT</span></div>
+      <table class="sum">
+        ${g.c.mode === 'tiers'
+          ? (g.c.tiers || []).filter(tr => g.t.tiers[tr.name]).map(tr => { const b = g.t.tiers[tr.name];
+              return `<tr><td>Bloc ${esc(tr.name)} · ${g.c.tierUnit === 'hour' ? dec(b.fh) + ' h' : b.n + ' vol' + (b.n > 1 ? 's' : '')}</td><td class="right nowrap">${eur(b.ht)}</td></tr>`; }).join('')
+          : `<tr><td>Heures de vol · ${dec(g.t.fh)} h</td><td class="right nowrap">${eur(g.t.flight)}</td></tr>`}
+        ${g.t.brief ? `<tr><td>Briefings · ${dec(g.t.bh)} h à ${g.c.briefPct} %</td><td class="right nowrap">${eur(g.t.brief)}</td></tr>` : ''}
+        <tr><td>${g.c.vat ? 'TVA ' + g.c.vat + ' %' : 'Sans TVA'}</td><td class="right nowrap">${eur(g.t.vat)}</td></tr>
+        <tr><td>Total TTC</td><td class="right nowrap">${eur(g.t.ht + g.t.vat)}</td></tr>
+      </table>
+      <div class="bar"><button class="pri" data-act="copyIndy" data-i="${i}">Copier pour Indy</button><button data-act="csv" data-i="${i}">Exporter CSV</button></div>
+    </div>`).join('');
+  return `<div class="top"><h2>Facturation</h2></div>
+    <label for="b_month">Mois</label><input id="b_month" type="month" value="${esc(ui.month)}">
+    ${groups.length ? `<p class="muted">Total du mois : <b>${eur(total)} HT</b></p>${cards}` : '<div class="card muted">Aucun vol ce mois-ci.</div>'}`;
+}
+
+function newDebrief(fromFlight) {
+  const f = fromFlight || {};
+  const c = client(f.clientId) || S.clients[0];
+  return {id: null, flightId: f.id || null, date: f.date || today(), clientId: c ? c.id : '',
+    student: f.student || '', reg: f.reg || '', mission: f.type || '', durMin: f.durMin || 0,
+    template: c ? c.template : 'canavia', tem: {threats: '', errors: '', uas: '', outcome: ''},
+    grades: {}, std: {}, strengths: '', improve: '', selfa: '', checks: {}};
+}
+
+function viewDebriefEdit() {
+  const d = ui.editDebrief;
+  const ta = (name, lbl, val) => `<label for="d_${name}">${lbl}</label><textarea id="d_${name}" name="${name}">${esc(val)}</textarea>`;
+  let comps;
+  if (d.template === 'canavia') {
+    comps = `<h3>Compétences <span class="muted">(1–5, 3 = Standard)</span></h3>` + COMPS_CANAVIA.map(([k, n]) => {
+      const g = (d.grades[k] || {}).g || 3, cm = (d.grades[k] || {}).c || '';
+      return `<div class="comp"><b>${k}</b> <span class="muted">${esc(n)}</span>
+        <div class="seg" role="radiogroup" aria-label="${k}">${[1, 2, 3, 4, 5].map(v => `<label title="${GRADES[v]}"><input type="radio" name="g_${k}" value="${v}"${v === +g ? ' checked' : ''}><span>${v}</span></label>`).join('')}</div>
+        <input name="c_${k}" placeholder="Commentaire ${k}" value="${esc(cm)}" aria-label="Commentaire ${k}"></div>`;
+    }).join('');
+  } else {
+    comps = `<h3>KSA</h3>` + ITEMS_STD.map((n, i) => {
+      const s = d.std[i] || {}, lv = s.l || 'Standard';
+      return `<div class="comp"><b>${esc(n)}</b>
+        <select name="s_${i}" aria-label="${esc(n)}" style="margin:6px 0">${STD_LEVELS.map(l => `<option${l === lv ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <input name="sc_${i}" placeholder="Commentaire" value="${esc(s.c || '')}" aria-label="Commentaire ${esc(n)}"></div>`;
+    }).join('');
+  }
+  return `<div class="top"><h2>${d.id ? 'Modifier le débrief' : 'Nouveau débrief'}</h2></div>
+  <form id="debriefForm">
+    <div class="card">
+      <div class="row">
+        <div><label for="d_date">Date</label><input id="d_date" name="date" type="date" value="${esc(d.date)}"></div>
+        <div><label for="d_client">Client</label><select id="d_client" name="clientId">${S.clients.map(c => `<option value="${esc(c.id)}"${c.id === d.clientId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      </div>
+      <div class="row">
+        <div><label for="d_student">Élève</label><input id="d_student" name="student" value="${esc(d.student)}"></div>
+        <div><label for="d_reg">Avion</label><input id="d_reg" name="reg" value="${esc(d.reg)}"></div>
+        <div><label for="d_mission">Mission</label><input id="d_mission" name="mission" value="${esc(d.mission)}"></div>
+      </div>
+      <label for="d_tpl">Trame</label>
+      <select id="d_tpl" name="template"><option value="canavia"${d.template === 'canavia' ? ' selected' : ''}>Canavia (9 compétences + Airmanship, 1–5)</option><option value="standard"${d.template === 'standard' ? ' selected' : ''}>Standard (7 items)</option></select>
+    </div>
+    <div class="card"><h3>TEM</h3>
+      ${ta('threats', 'Menaces (threats)', d.tem.threats)}${ta('errors', 'Erreurs (errors)', d.tem.errors)}
+      ${ta('uas', 'UAS (undesired aircraft states)', d.tem.uas)}${ta('outcome', 'Résultat (outcome)', d.tem.outcome)}
+    </div>
+    <div class="card">${comps}</div>
+    <div class="card">${ta('strengths', 'Points forts', d.strengths)}${ta('improve', 'Points à améliorer', d.improve)}${ta('selfa', 'Auto-évaluation de l’élève', d.selfa)}
+      <div class="cl"><h3 style="margin:8px 0">Clôture</h3>
+      ${S.checklist.map((c, i) => `<label class="chk"><input type="checkbox" name="ck_${i}"${d.checks[c] ? ' checked' : ''}> ${esc(c)}</label>`).join('')}</div>
+    </div>
+    <div class="bar"><button class="pri" type="submit">Enregistrer et voir le texte</button><button type="button" data-act="cancelDebrief">Annuler</button></div>
+  </form>`;
+}
+
+// Reads the debrief form back into the draft object
+function readDebriefForm() {
+  const fm = $('#debriefForm'), d = ui.editDebrief; if (!fm) return d;
+  const v = new FormData(fm);
+  for (const k of ['date', 'clientId', 'student', 'reg', 'mission']) d[k] = (v.get(k) || '').trim();
+  d.reg = d.reg.toUpperCase();
+  for (const k of ['threats', 'errors', 'uas', 'outcome']) d.tem[k] = v.get(k) || '';
+  for (const k of ['strengths', 'improve', 'selfa']) d[k] = v.get(k) || '';
+  if (d.template === 'canavia') for (const [k] of COMPS_CANAVIA) d.grades[k] = {g: +(v.get('g_' + k) || 3), c: v.get('c_' + k) || ''};
+  else ITEMS_STD.forEach((n, i) => { d.std[i] = {l: v.get('s_' + i) || 'Standard', c: v.get('sc_' + i) || ''}; });
+  d.checks = {}; S.checklist.forEach((c, i) => { if (v.get('ck_' + i)) d.checks[c] = true; });
+  return d;
+}
+
+function debriefText(d) {
+  const L = [], sec = t => L.push('', '—— ' + t + ' ——');
+  const line = (lbl, v) => L.push(lbl + ' : ' + (String(v || '').trim() || 'RAS'));
+  L.push(`DÉBRIEFING — ${fmtDate(d.date)}`);
+  L.push([`Client : ${clientName(d.clientId)}`, d.student && `Élève : ${d.student}`, d.reg && `Avion : ${d.reg}`, d.mission && `Mission : ${d.mission}`, d.durMin && `Vol : ${hm(d.durMin)}`].filter(Boolean).join(' | '));
+  sec('TEM');
+  line('Menaces', d.tem.threats); line('Erreurs', d.tem.errors); line('UAS', d.tem.uas); line('Résultat', d.tem.outcome);
+  if (d.template === 'canavia') {
+    sec('COMPÉTENCES (1–5, 3 = Standard)');
+    for (const [k] of COMPS_CANAVIA) { const g = d.grades[k] || {g: 3, c: ''}; L.push(`${k} ${g.g} ${GRADES[g.g]}${g.c ? ' — ' + g.c : ''}`); }
+  } else {
+    sec('KSA');
+    ITEMS_STD.forEach((n, i) => { const s = d.std[i] || {l: 'Standard', c: ''}; L.push(`${n} : ${s.l}${s.c ? ' — ' + s.c : ''}`); });
+  }
+  sec('POINTS FORTS'); L.push(d.strengths.trim() || 'RAS');
+  sec('POINTS À AMÉLIORER'); L.push(d.improve.trim() || 'RAS');
+  sec('AUTO-ÉVALUATION ÉLÈVE'); L.push(d.selfa.trim() || 'RAS');
+  sec('CLÔTURE');
+  for (const c of S.checklist) L.push((d.checks[c] ? '[x] ' : '[ ] ') + c);
+  return L.join('\n');
+}
+
+function viewDebriefs() {
+  if (ui.editDebrief) return viewDebriefEdit();
+  if (ui.viewDebrief) {
+    const d = S.debriefs.find(x => x.id === ui.viewDebrief);
+    if (d) return `<div class="top"><h2>Débrief</h2><button data-act="backDebriefs">Retour</button></div>
+      <pre class="out" id="dOut">${esc(debriefText(d))}</pre>
+      <div class="bar"><button class="pri" data-act="copyDebrief">Copier</button><button data-act="shareDebrief">Partager</button><button data-act="txtDebrief">Fichier .txt</button><button data-act="editDebrief" data-id="${esc(d.id)}">Modifier</button><button class="danger" data-act="delDebrief" data-id="${esc(d.id)}">Supprimer</button></div>`;
+    ui.viewDebrief = null;
+  }
+  const list = [...S.debriefs].sort((a, b) => b.date.localeCompare(a.date));
+  return `<div class="top"><h2>Débriefs</h2><button class="pri" data-act="newDebrief">+ Débrief</button></div>
+    ${list.map(d => `<div class="card flight" data-act="openDebrief" data-id="${esc(d.id)}" style="cursor:pointer">
+      <div><b>${esc(fmtDate(d.date))}</b> · ${esc(clientName(d.clientId))}</div><div class="muted">${d.template === 'canavia' ? 'Canavia' : 'Standard'}</div>
+      <div class="muted" style="grid-column:1/-1">${d.mission ? `<span class="pill">${esc(d.mission)}</span>` : ''}${esc(d.student || '')}${d.reg ? ' · ' + esc(d.reg) : ''}</div></div>`).join('')
+    || '<div class="card muted">Aucun débrief. Crée-en un ici, ou depuis un vol avec le bouton « Débrief ».</div>'}`;
+}
+
+function viewSettings() {
+  return `<div class="top"><h2>Réglages</h2></div>
+  <div class="card"><h3>Clients et règles de facturation</h3>
+    <p class="muted">Briefing : heures ajoutées par vol (hors vols retour), facturées au pourcentage du taux horaire.</p>
+    ${S.clients.map((c, i) => `<div class="comp" data-ci="${i}">
+      <div class="row">
+        <div><label>Nom</label><input data-cf="name" value="${esc(c.name)}"></div>
+        <div><label>Mode de facturation</label><select data-cf="mode"><option value="hourly"${c.mode !== 'tiers' ? ' selected' : ''}>Taux horaire</option><option value="tiers"${c.mode === 'tiers' ? ' selected' : ''}>Forfaits par bloc (TTC)</option></select></div>
+      </div>
+      ${c.mode === 'tiers' ? `
+      <div class="row">
+        <div><label>Montant appliqué</label><select data-cf="tierUnit"><option value="flight"${c.tierUnit !== 'hour' ? ' selected' : ''}>Par vol</option><option value="hour"${c.tierUnit === 'hour' ? ' selected' : ''}>Par heure de vol</option></select></div>
+        <div><label>TVA incluse (%)</label><input data-cf="vat" inputmode="decimal" value="${dec(c.vat)}"></div>
+      </div>
+      <label>Blocs, un par ligne : nom = montant TTC</label><textarea data-cf="tiers" rows="3">${esc((c.tiers || []).map(t => t.name + ' = ' + dec(t.ttc)).join('\n'))}</textarea>` : `
+      <div class="row">
+        <div><label>Taux horaire (€)</label><input data-cf="rate" inputmode="decimal" value="${dec(c.rate)}"></div>
+        <div><label>Briefing (h / vol)</label><input data-cf="briefH" inputmode="decimal" value="${dec(c.briefH)}"></div>
+        <div><label>Briefing (% du taux)</label><input data-cf="briefPct" inputmode="decimal" value="${dec(c.briefPct)}"></div>
+        <div><label>TVA (%)</label><input data-cf="vat" inputmode="decimal" value="${dec(c.vat)}"></div>
+      </div>`}
+      <label>Trame de débrief</label><select data-cf="template"><option value="canavia"${c.template === 'canavia' ? ' selected' : ''}>Canavia</option><option value="standard"${c.template === 'standard' ? ' selected' : ''}>Standard</option></select>
+      <div class="bar"><button class="danger" data-act="delClient" data-i="${i}">Supprimer ce client</button></div>
+    </div>`).join('')}
+    <div class="bar"><button data-act="addClient">+ Client</button></div>
+  </div>
+  <div class="card"><h3>Checklist de clôture</h3>
+    <label for="s_ck">Un élément par ligne</label><textarea id="s_ck" rows="5">${esc(S.checklist.join('\n'))}</textarea>
+  </div>
+  <div class="card"><h3>Sauvegarde</h3>
+    <p class="muted" id="persist">Les données restent sur cet appareil. Exporte une sauvegarde de temps en temps.</p>
+    <div class="bar"><button class="pri" data-act="exportJson">Exporter (.json)</button>
+      <label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+      <button class="danger" data-act="reset">Tout effacer</button></div>
+  </div>
+  <p class="muted">Kit FI · v2</p>`;
+}
+
+// ---------- Router ----------
+const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, reglages: viewSettings};
+function current() { const h = location.hash.slice(1); return VIEWS[h] ? h : 'vols'; }
+function render() {
+  const v = current();
+  $('#app').innerHTML = VIEWS[v]();
+  document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  flightPreview();
+}
+function go(v) { if (current() === v) render(); else location.hash = v; window.scrollTo(0, 0); }
+
+// ---------- Actions ----------
+const ACT = {
+  newFlight() {
+    const last = [...S.flights].sort((a, b) => b.date.localeCompare(a.date))[0];
+    ui.editFlight = {id: null, date: today(), clientId: last ? last.clientId : S.clients[0]?.id, student: '', reg: '', type: '', durMin: 0, returnLeg: false, note: ''};
+    render(); window.scrollTo(0, 0);
+  },
+  editFlight(id) { ui.editFlight = {...S.flights.find(f => f.id === id)}; render(); window.scrollTo(0, 0); },
+  cancelFlight() { ui.editFlight = null; render(); },
+  delFlight(id) { if (!confirm('Supprimer ce vol ?')) return; S.flights = S.flights.filter(f => f.id !== id); save(); render(); toast('Vol supprimé'); },
+  debriefFromFlight(id) { ui.editDebrief = newDebrief(S.flights.find(f => f.id === id)); ui.viewDebrief = null; go('debriefs'); },
+  copyIndy(i) { const g = monthData(ui.month)[i]; copyText(indyText(g, ui.month)); },
+  csv(i) { const g = monthData(ui.month)[i]; download(`${g.c.name}-${ui.month}.csv`.replace(/\s+/g, '-'), csvFor(g), 'text/csv;charset=utf-8'); },
+  newDebrief() { ui.editDebrief = newDebrief(); render(); window.scrollTo(0, 0); },
+  editDebrief(id) { const d = S.debriefs.find(x => x.id === id); ui.editDebrief = JSON.parse(JSON.stringify(d)); ui.viewDebrief = null; render(); window.scrollTo(0, 0); },
+  cancelDebrief() { ui.editDebrief = null; render(); },
+  openDebrief(id) { ui.viewDebrief = id; render(); window.scrollTo(0, 0); },
+  backDebriefs() { ui.viewDebrief = null; render(); },
+  copyDebrief() { copyText($('#dOut').textContent); },
+  shareDebrief() { shareText('Débriefing', $('#dOut').textContent); },
+  txtDebrief() { const d = S.debriefs.find(x => x.id === ui.viewDebrief); download(`debrief-${d.date}-${(d.student || 'eleve').replace(/\s+/g, '-')}.txt`, $('#dOut').textContent, 'text/plain;charset=utf-8'); },
+  delDebrief(id) { if (!confirm('Supprimer ce débrief ?')) return; S.debriefs = S.debriefs.filter(d => d.id !== id); ui.viewDebrief = null; save(); render(); },
+  addClient() { S.clients.push({id: uid(), name: 'Nouveau client', mode: 'hourly', rate: 0, briefH: 0, briefPct: 0, vat: 20, template: 'standard'}); save(); render(); },
+  delClient(i) {
+    const c = S.clients[i];
+    if (S.flights.some(f => f.clientId === c.id) || S.debriefs.some(d => d.clientId === c.id)) { toast('Ce client a des vols ou débriefs'); return; }
+    if (!confirm(`Supprimer ${c.name} ?`)) return; S.clients.splice(i, 1); save(); render();
+  },
+  exportJson() { download(`kit-fi-sauvegarde-${today()}.json`, JSON.stringify(S, null, 2), 'application/json'); },
+  reset() { if (!confirm('Effacer toutes les données de cet appareil ?')) return; S = defaults(); save(); render(); toast('Données effacées'); }
+};
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const fn = ACT[el.dataset.act]; if (!fn) return;
+  e.preventDefault();
+  fn(el.dataset.id ?? (el.dataset.i != null ? +el.dataset.i : undefined));
+});
+
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.id === 'flightForm') {
+    const v = new FormData(e.target);
+    const min = parseDur(v.get('dur'));
+    if (!min) { toast('Durée invalide'); $('#f_dur').focus(); return; }
+    if ((client(v.get('clientId')) || {}).mode === 'tiers' && !v.get('tier')) { toast('Choisis le bloc'); return; }
+    const f = {...ui.editFlight, date: v.get('date'), clientId: v.get('clientId'), student: v.get('student').trim(),
+      reg: v.get('reg').trim().toUpperCase(), type: v.get('type').trim(), durMin: min, returnLeg: !!v.get('returnLeg'), tier: v.get('tier') || null, note: v.get('note')};
+    if (f.id) S.flights = S.flights.map(x => x.id === f.id ? f : x); else { f.id = uid(); S.flights.push(f); }
+    ui.editFlight = null; save(); render(); toast('Vol enregistré');
+  }
+  if (e.target.id === 'debriefForm') {
+    const d = readDebriefForm();
+    if (d.id) S.debriefs = S.debriefs.map(x => x.id === d.id ? d : x); else { d.id = uid(); S.debriefs.push(d); }
+    ui.editDebrief = null; ui.viewDebrief = d.id; save(); render(); window.scrollTo(0, 0); toast('Débrief enregistré');
+  }
+});
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'f_client') $('#f_tierBox').innerHTML = tierField(e.target.value, '');
+  if (e.target.closest('#flightForm')) flightPreview();
+  if (e.target.id === 'b_month' && e.target.value) { ui.month = e.target.value; render(); }
+});
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  // Switching template keeps everything already typed
+  if (t.id === 'd_tpl') { readDebriefForm(); ui.editDebrief.template = t.value; render(); }
+  if (t.dataset.cf) {
+    const c = S.clients[+t.closest('[data-ci]').dataset.ci], k = t.dataset.cf;
+    if (k === 'name' || k === 'template' || k === 'tierUnit') c[k] = t.value.trim() || c[k];
+    else if (k === 'mode') { c.mode = t.value; if (c.mode === 'tiers' && !c.tiers) { c.tiers = []; c.tierUnit = 'flight'; } save(); render(); return; }
+    else if (k === 'tiers') {
+      c.tiers = t.value.split('\n').map(l => l.match(/^\s*([^=]+?)\s*=\s*([\d.,]+)/)).filter(Boolean)
+        .map(m => ({name: m[1], ttc: parseFloat(m[2].replace(',', '.'))}));
+    }
+    else { const n = parseFloat(t.value.replace(',', '.')); c[k] = isNaN(n) ? 0 : n; }
+    save(); toast('Enregistré');
+  }
+  if (t.id === 's_ck') { S.checklist = t.value.split('\n').map(s => s.trim()).filter(Boolean); save(); toast('Checklist enregistrée'); }
+  if (t.id === 'importFile' && t.files[0]) {
+    t.files[0].text().then(txt => {
+      const data = JSON.parse(txt);
+      if (!Array.isArray(data.clients) || !Array.isArray(data.flights)) throw new Error('format');
+      if (!confirm('Remplacer les données actuelles par cette sauvegarde ?')) return;
+      S = {...defaults(), ...data}; save(); render(); toast('Sauvegarde importée');
+    }).catch(() => toast('Fichier de sauvegarde invalide'));
+  }
+});
+
+window.addEventListener('hashchange', () => { ui.viewDebrief = ui.editDebrief ? ui.viewDebrief : null; render(); });
+render();
+
+// Ask the browser not to evict local data, and register the offline cache
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
