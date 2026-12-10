@@ -13,7 +13,9 @@ const tz = 'Europe/Paris';
 const date = F.localDate(Date.now() + 86400000, tz);
 const label = new Date(date + 'T12:00:00Z').toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'});
 const r = await F.dayOutlook({lat: 48.7519, lon: 2.1061, tz, date, kinds: ['morning', 'afternoon', 'night'],
-  min: {vis: 5000, ceil: 1500, gust: 25}, fetchFn: fetch});
+  min: {vis: 5000, ceil: 1500, gust: 25},
+  // Student solo (OM C.1.5): circuit 1 200 ft QNH at LFPN (elevation 538 ft), crosswind 15 kt max, runways 07/25
+  solo: {circuit: 1200 - 538, xwind: 15, rwys: [70, 250]}, fetchFn: fetch});
 
 const hm = t => F.localHm(t, tz);
 const lines = [`LFPN ${label}`];
@@ -21,6 +23,11 @@ for (const p of r.periods) {
   const limits = [...new Set(p.hours.flatMap(h => Object.keys(h.issues)))];
   lines.push(`${p.label} (${hm(p.start)}–${hm(p.end)}) : ${p.p == null ? '—' : p.p + ' %'} · ${F.verdict(p.p)}` +
     (p.best ? ` · créneau ${hm(p.best.a)}–${hm(p.best.b)}` : '') + (limits.length ? ` · ${limits.join(', ')}` : ''));
+}
+if (r.solo) {
+  const s = r.solo, limits = [...new Set(s.hours.flatMap(h => Object.keys(h.issues)))];
+  lines.push(`Solo élève (${hm(s.start)}–${hm(s.end)}) : ${s.p == null ? '—' : s.p + ' %'}` +
+    (s.best ? ` · créneau ${hm(s.best.a)}–${hm(s.best.b)}` : '') + (limits.length ? ` · ${limits.join(', ')}` : ''));
 }
 lines.push(`Modèles : ${r.models.length}/4. Indicatif, à confirmer avec TAF et briefing officiel.`);
 console.log(lines.join('\n'));

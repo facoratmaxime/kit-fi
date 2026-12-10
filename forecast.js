@@ -2,7 +2,7 @@
 // Shared by the app (browser) and the daily notification script (Node): it only defines globalThis.FIT_FORECAST.
 (function (g) {
   const MODELS = ['meteofrance_seamless', 'icon_seamless', 'ecmwf_ifs025', 'gfs_seamless'];
-  const VARS = 'temperature_2m,dew_point_2m,cloud_cover_low,visibility,wind_speed_10m,wind_gusts_10m,weather_code';
+  const VARS = 'temperature_2m,dew_point_2m,cloud_cover_low,visibility,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code';
   const HOUR = 3600e3;
 
   // WMO weather codes that rule out a VFR training flight
@@ -33,7 +33,9 @@
 
   // Morning / evening civil twilight (sun 6° below the horizon) for a calendar date, as UTC instants.
   // Standard almanac algorithm, accurate to a couple of minutes.
-  function civilTwilight(lat, lon, date) {
+  function civilTwilight(lat, lon, date) { return sunTimes(lat, lon, date, 96); }
+  function sunriseSunset(lat, lon, date) { const t = sunTimes(lat, lon, date, 90.833); return {sunrise: t.dawn, sunset: t.dusk}; }
+  function sunTimes(lat, lon, date, zenith) {
     const [y, m, d] = date.split('-').map(Number), r = Math.PI / 180;
     const n = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 0)) / 864e5), lngHour = lon / 15;
     const calc = rising => {
@@ -42,7 +44,7 @@
       let ra = (Math.atan(0.91764 * Math.tan(L * r)) / r + 360) % 360;
       ra = (ra + Math.floor(L / 90) * 90 - Math.floor(ra / 90) * 90) / 15;
       const sinDec = 0.39782 * Math.sin(L * r), cosDec = Math.cos(Math.asin(sinDec));
-      const cosH = (Math.cos(96 * r) - sinDec * Math.sin(lat * r)) / (cosDec * Math.cos(lat * r));
+      const cosH = (Math.cos(zenith * r) - sinDec * Math.sin(lat * r)) / (cosDec * Math.cos(lat * r));
       if (cosH > 1 || cosH < -1) return null;
       const h = (rising ? 360 - Math.acos(cosH) / r : Math.acos(cosH) / r) / 15;
       const ut = ((h + ra - 0.06571 * t - 6.622 - lngHour) % 24 + 24) % 24;
@@ -98,8 +100,44 @@
     return r;
   }
 
+  // Student solo rules (Astonfly OM C.1.5 and D.02.2.6.9): visibility > 5 km, ceiling > 1 000 ft above the circuit,
+  // crosswind on the mean wind (gusts disregarded) within the student's limit (15 kt max), no dangerous phenomena.
+  // rule = {circuit: circuit height in ft above the aerodrome, xwind: kt, rwys: runway headings in degrees}
+  function crosswind(dir, speed, rwys) {
+    // Runway with the most headwind; returns its crosswind component
+    let best = null;
+    for (const q of rwys) {
+      const a = (dir - q) * Math.PI / 180, head = speed * Math.cos(a), cross = Math.abs(speed * Math.sin(a));
+      if (!best || head > best.head) best = {rwy: q, head, cross};
+    }
+    return best;
+  }
+  function soloIssues(h, i, rule) {
+    const r = [];
+    const vis = at(h, 'visibility', i), low = at(h, 'cloud_cover_low', i);
+    const t = at(h, 'temperature_2m', i), td = at(h, 'dew_point_2m', i);
+    const wind = at(h, 'wind_speed_10m', i), dir = at(h, 'wind_direction_10m', i), wc = at(h, 'weather_code', i);
+    if (vis != null && vis <= 5000) r.push({k: 'visibilité', t: `visi ${Math.round(vis / 100) * 100} m`});
+    if (low != null && low >= 60 && t != null && td != null) {
+      const base = Math.max(0, Math.round((t - td) * 4) * 100);
+      if (base <= rule.circuit + 1000) r.push({k: 'plafond', t: `plafond ~${base} ft`});
+    }
+    if (wc != null && BAD_CODES[wc]) r.push({k: BAD_CODES[wc], t: BAD_CODES[wc]});
+    if (wind != null && dir != null) {
+      const x = crosswind(dir, wind, rule.rwys);
+      if (x.cross > rule.xwind) r.push({k: 'vent traversier', t: `traversier ${Math.round(x.cross)} kt`});
+    }
+    return r;
+  }
+  // Solo window: from morning civil twilight to one hour before sunset (landing back at base)
+  function soloPeriod({lat, lon, date, rule}) {
+    const tw = civilTwilight(lat, lon, date), ss = sunriseSunset(lat, lon, date);
+    return {id: 'solo', label: 'Solo élève', start: tw.dawn, end: ss.sunset - HOUR, sunset: ss.sunset, min: rule};
+  }
+
   // Hourly chance of VFR within a period; an hour belongs to the period when its middle falls inside
-  function evaluate(models, period) {
+  function evaluate(models, period, issuesFn) {
+    issuesFn = issuesFn || hourIssues;
     const hours = [];
     for (let t = Math.floor(period.start / HOUR) * HOUR; t < period.end; t += HOUR) {
       const mid = t + HOUR / 2;
@@ -111,7 +149,7 @@
         // Beyond a model's range the values are null: that model does not vote for this hour
         if (i == null || (at(m.h, 'temperature_2m', i) == null && at(m.h, 'cloud_cover_low', i) == null)) continue;
         n++;
-        const iss = hourIssues(m.h, i, period.min);
+        const iss = issuesFn(m.h, i, period.min);
         if (!iss.length) good++;
         for (const x of iss) issues[x.k] = x.t;
       }
@@ -133,15 +171,16 @@
   }
 
   // Outlook of one local date, period by period
-  async function dayOutlook({lat, lon, tz, date, kinds, min, fetchFn}) {
+  async function dayOutlook({lat, lon, tz, date, kinds, min, solo, fetchFn}) {
     const res = await Promise.allSettled(MODELS.map(m => fetchModel(lat, lon, m, fetchFn)));
     const ok = res.filter(x => x.status === 'fulfilled').map(x => x.value);
     if (!ok.length) throw new Error('Aucun modèle météo disponible');
     const periods = periodsFor({lat, lon, tz, date, kinds, min}).map(p => evaluate(ok, p));
-    return {date, periods, models: ok.map(m => m.model)};
+    const soloRes = solo ? evaluate(ok, soloPeriod({lat, lon, date, rule: solo}), soloIssues) : null;
+    return {date, periods, solo: soloRes, models: ok.map(m => m.model)};
   }
 
   const verdict = p => (p == null ? 'Pas de données' : p >= 70 ? 'Favorable' : p >= 40 ? 'Incertain' : 'Défavorable');
 
-  g.FIT_FORECAST = {dayOutlook, periodsFor, civilTwilight, verdict, localDate, localHm, addDays, MODELS, SERA_NIGHT};
+  g.FIT_FORECAST = {dayOutlook, periodsFor, civilTwilight, sunriseSunset, crosswind, verdict, localDate, localHm, addDays, MODELS, SERA_NIGHT};
 })(globalThis);
