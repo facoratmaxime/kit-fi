@@ -40,7 +40,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 <body>
 
 <style>
-nav.tabs{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100vw;overflow:hidden;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100vw;overflow:hidden;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:60px;min-width:0;padding:0 1px;color:var(--mute);text-decoration:none;font-size:11px;letter-spacing:-.01em;line-height:1.2;font-weight:600}
 nav.tabs a span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav.tabs a[hidden]{display:none}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc)}
@@ -68,8 +68,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a svg{width:22px;height:22px;flex:none}
   <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Facturation</span></a>
   <a href="#debriefs" data-v="debriefs" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Débriefs</span></a>
   <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg><span>Météo</span></a>
-  <a href="#astonfly" data-v="astonfly"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18"/><path d="M4 15l14-6 2 2-12 6-4-2z"/><path d="M9 11l-3-4h2l5 3"/></svg><span>Astonfly</span></a>
-  <a href="#canavia" data-v="canavia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="17" cy="7" r="3"/><path d="M2 18c3-2 5-2 8 0s5 2 8 0 3-1 4-1"/><path d="M4 14l10-4 2 2-8 4-4-2z"/></svg><span>Canavia</span></a>
+  <a href="#previsions" data-v="previsions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18"/><path d="M4 15l14-6 2 2-12 6-4-2z"/><path d="M9 11l-3-4h2l5 3"/></svg><span>Prévisions</span></a>
   <a href="#tools" data-v="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.6-.6-2.3z"/></svg><span>Tools</span></a>
   <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Réglages</span></a>
 </nav>
@@ -257,7 +256,7 @@ function amounts(f) {
 }
 
 // UI state that is not persisted
-const ui = {tool: 'heures', open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
+const ui = {fcSite: (() => { try { return localStorage.getItem('kitfi.fcsite') || 'astonfly'; } catch (e) { return 'astonfly'; } })(), tool: 'heures', open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
 
 // ---------- Views ----------
 function viewFlights() {
@@ -1064,9 +1063,9 @@ function calcNext(el) {
 
 // ---------- VFR outlook by period for each base (Open-Meteo models) ----------
 const FC_SITES = {
-  astonfly: {title: 'Probabilité vols Astonfly', ad: 'LFPN', name: 'Toussus-le-Noble', lat: 48.7519, lon: 2.1061, tz: 'Europe/Paris',
+  astonfly: {client: 'Astonfly', title: 'Probabilité vols Astonfly', ad: 'LFPN', name: 'Toussus-le-Noble', lat: 48.7519, lon: 2.1061, tz: 'Europe/Paris',
     kinds: ['morning', 'afternoon', 'night'], notify: true},
-  canavia: {title: 'Probabilité vols Canavia', ad: 'GCLB', name: 'Maspalomas – El Berriel', lat: 27.7825, lon: -15.5072, tz: 'Atlantic/Canary',
+  canavia: {client: 'Canavia', title: 'Probabilité vols Canavia', ad: 'GCLB', name: 'Maspalomas – El Berriel', lat: 27.7825, lon: -15.5072, tz: 'Atlantic/Canary',
     kinds: ['morning', 'afternoon', 'night']}
 };
 const OUTKEY = 'kitfi.outlook2';
@@ -1090,7 +1089,7 @@ async function loadOutlook(site) {
     ol.error[site] = e.message === 'Failed to fetch' ? 'Pas de réseau : affichage de la dernière prévision.' : e.message;
   }
   ol.busy[site] = false;
-  if (current() === site) render();
+  if (current() === 'previsions' && ui.fcSite === site) render();
 }
 
 // Consecutive hour starts → "08:00–11:00, 14:00–15:00" in the base's local time
@@ -1119,7 +1118,10 @@ function viewForecast(site) {
     return `<h2>${esc(FC_SITES[site].title)}</h2><div class="card warn">Le module de prévision n’est pas chargé (version en cache ou pas de réseau). Ferme complètement l’app puis rouvre-la avec du réseau.</div>`;
   const cfg = FC_SITES[site], c = fcCache[site] && fcCache[site].key === fcKey(site) ? fcCache[site] : null, busy = ol.busy[site];
   const tzName = cfg.tz === 'Europe/Paris' ? 'heure de Paris' : 'heure des Canaries';
-  return `<div class="top"><h2>${esc(cfg.title)}</h2><button class="pri" data-act="olRefresh" data-id="${site}"${busy ? ' disabled' : ''}>${busy ? 'Calcul…' : 'Actualiser'}</button></div>
+  return `<div class="top"><h2>Prévisions</h2><button class="pri" data-act="olRefresh" data-id="${site}"${busy ? ' disabled' : ''}>${busy ? 'Calcul…' : 'Actualiser'}</button></div>
+  <div class="seg" style="grid-template-columns:repeat(${Object.keys(FC_SITES).length},1fr);margin:6px 0" role="radiogroup" aria-label="Client">
+    ${Object.entries(FC_SITES).map(([id, x]) => `<label><input type="radio" name="fcsite" value="${id}"${id === site ? ' checked' : ''}><span>${esc(x.client)} · ${esc(x.ad)}</span></label>`).join('')}
+  </div>
   <div class="seg" style="grid-template-columns:repeat(3,1fr);margin:6px 0 4px" role="radiogroup" aria-label="Jour">
     ${['Aujourd’hui', 'Demain', 'Après-demain'].map((l, i) => `<label><input type="radio" name="olday" value="${i}"${i === ol.day ? ' checked' : ''}><span>${l}</span></label>`).join('')}
   </div>
@@ -1136,8 +1138,7 @@ function viewForecast(site) {
     <div class="bar"><button data-act="olTest">Envoyer une notification de test</button></div>
   </div>` : ''}`;
 }
-const viewAstonfly = () => viewForecast('astonfly');
-const viewCanavia = () => viewForecast('canavia');
+const viewPrevisions = () => viewForecast(ui.fcSite);
 
 // ---------- Tools: flight time calculator and red night light ----------
 function viewTools() {
@@ -1286,21 +1287,25 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v18</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v19</p>`;
 }
 
 
 // ---------- Router ----------
-const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, meteo: viewWeather, astonfly: viewAstonfly, canavia: viewCanavia, tools: viewTools, reglages: viewSettings};
+const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, meteo: viewWeather, previsions: viewPrevisions, tools: viewTools, reglages: viewSettings};
 const HIDDEN_VIEWS = ['vols', 'debriefs']; // hidden for now, kept for later
-function current() { const h = location.hash.slice(1) === 'heures' ? 'tools' : location.hash.slice(1); return VIEWS[h] && !HIDDEN_VIEWS.includes(h) ? h : 'factu'; }
+function current() {
+  let h = location.hash.slice(1);
+  if (h === 'heures') h = 'tools';
+  if (h === 'astonfly' || h === 'canavia') { if (ui.fcSite !== h) { ui.fcSite = h; try { localStorage.setItem('kitfi.fcsite', h); } catch (e) {} } h = 'previsions'; } return VIEWS[h] && !HIDDEN_VIEWS.includes(h) ? h : 'factu'; }
 function render() {
   const v = current();
   $('#app').innerHTML = VIEWS[v]();
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   flightPreview();
   if (v === 'tools' && ui.tool === 'heures') calcRefresh();
-  if (FC_SITES[v] && window.FIT_FORECAST && FIT_FORECAST.dayOutlook && !ol.busy[v] && !ol.error[v] && (!fcCache[v] || fcCache[v].key !== fcKey(v) || Date.now() - fcCache[v].t > 3600000)) loadOutlook(v);
+  const fs = ui.fcSite;
+  if (v === 'previsions' && window.FIT_FORECAST && FIT_FORECAST.dayOutlook && !ol.busy[fs] && !ol.error[fs] && (!fcCache[fs] || fcCache[fs].key !== fcKey(fs) || Date.now() - fcCache[fs].t > 3600000)) loadOutlook(fs);
   if (v === 'meteo' && S.wx.sortGeo && !geo.busy && (!myPos || Date.now() - myPos.t > 600000)) locate(true);
   // Refresh weather when opening the page with data older than 10 minutes
   if (v === 'meteo' && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 600000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) fetchWx();
@@ -1459,6 +1464,7 @@ document.addEventListener('change', e => {
     const v = parseClock(t.value);
     if (v != null) { t.value = clock(v); S.calc[+t.dataset.ci2][t.dataset.k] = t.value; save(); calcRefresh(); }
   }
+  if (t.name === 'fcsite') { ui.fcSite = t.value; try { localStorage.setItem('kitfi.fcsite', t.value); } catch (e) {} render(); }
   if (t.name === 'tool') { ui.tool = t.value; render(); }
   if (t.name === 'olday') { ol.day = +t.value; ol.error = {}; render(); }
   if (t.id === 'a_topic') { S.ast.topic = t.value.trim(); save(); toast('Sujet enregistré'); }
