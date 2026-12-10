@@ -5,7 +5,7 @@
   "start_url": "./#factu",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#10181f",
+  "background_color": "#febd59",
   "theme_color": "#10181f",
   "icons": [
     {
