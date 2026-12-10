@@ -128,7 +128,7 @@ ul.fx{margin:6px 0 0;padding-left:18px;font-size:14px}ul.fx li{margin:2px 0}
 .chip button{min-height:32px;padding:2px 10px;border:0;background:none;color:var(--mute)}
 </style>
 
-<script src="forecast.js?v=23"></script>
+<script src="forecast.js?v=25"></script>
 <script>
 {
 // ---------- Constants ----------
@@ -171,12 +171,20 @@ const WB_PRESETS = [
     source: 'Fiche Canavia FOR-OPV-009-PIVI (260528-1) : enveloppe relevée sur le graphique de la fiche'}
 ];
 // From the AIP France chart AD 2 LFPN IAC RWY25R FNA ILS LOC (10 JUL 2025), category A
-const LFPN_ILS = {iap: true, dh: 200, vis: 750, verified: true, note: 'IAC ILS 25R cat. A (AIP 10 JUL 2025) : DA 710 ft (DH 200), RVR 750 m. LOC : MDA 870 ft (MDH 360), RVR 1 200 m.'};
+// and AD 2 LFPN IAC RWY07L FNA RNP (20 MAR 25), category A
+const LFPN_ILS = {iap: true, verified: true, apps: [{name: 'ILS 25R', rwy: 250, dh: 200, vis: 750}, {name: 'RNP 07L LPV', rwy: 70, dh: 250, vis: 1300}],
+  note: 'Cat. A. ILS 25R : DA 710 ft (DH 200), RVR 750 m ; LOC 25R : MDH 360, RVR 1 200 m (AIP 10 JUL 2025). RNP 07L : LPV DA 790 (DH 250), RVR 1 300 m ; LNAV/VNAV DH 260, RVR 1 500 m ; LNAV MDH 390, RVR 1 500 m (AIP 20 MAR 25).'};
+// AD 2 LFPT IAC RWY04 MOPAR RNP Y and RWY22 MOPAR OZHIS RNP (01 OCT 2026), category A
+const LFPT_RNP = {iap: true, verified: true, apps: [{name: 'RNP Y 04 LPV', rwy: 43, dh: 200, vis: 800}, {name: 'RNP 22 LPV', rwy: 223, dh: 250, vis: 1300}],
+  note: 'Cat. A (AIP 01 OCT 2026). RNP Y 04 : LPV DA 480 (DH 200), RVR 800 m ; LNAV/VNAV DH 280, RVR 900 m ; LNAV MDH 430, RVR 1 500 m. RNP 22 : LPV DA 570 (DH 250), RVR 1 300 m ; LNAV/VNAV DH 430, RVR 1 500 m ; LNAV MDH 530, RVR 1 500 m.'};
+// AIP España AD 2-GCLP IAC 1.1 ILS Z RWY 03L (11 JUN 2026): OCA/H only, no RVR on the chart
+const GCLP_ILS = {iap: true, verified: false, apps: [{name: 'ILS Z 03L', rwy: 25, dh: 295, vis: 800}],
+  note: 'ILS Z 03L cat. A : OCA 372 ft, OCH 295 ft (AIP 11 JUN 2026). La carte ne donne pas de RVR : 800 m retenus par prudence, à vérifier. Approches de la 21R non renseignées : la 03L est utilisée quel que soit le vent.'};
 // GCLB only has a simulated "ILS GPS SIM Rwy 07" for day VMC training: no instrument approach for IFR planning
 const GCLB_NOIAP = {iap: false, dh: null, vis: null, msa: 2000, verified: true,
   note: 'Pas d’approche aux instruments : la procédure « ILS GPS SIM 07 » est simulée, réservée à l’entraînement de jour en VMC. Dégagement possible seulement avec plafond ≥ 2 000 ft (ou altitude mini de sécurité IFR) et visi ≥ 5 km.'};
 // IFR aerodromes per client. ILS values are standard CAT I minima (DH 200 ft, RVR 550 m), to confirm on each approach chart.
-const ILS_STD = {iap: true, dh: 200, vis: 550, verified: false, note: 'ILS CAT I standard, à confirmer sur l’IAC'};
+const ILS_STD = {iap: true, apps: [{name: 'ILS', rwy: null, dh: 200, vis: 550}], verified: false, note: 'ILS CAT I standard, à confirmer sur l’IAC'};
 const IFR_DEFAULTS = {
   astonfly: {dest: 'LFPN', ads: [
     {id: 'LFPN', name: 'Toussus-le-Noble', lat: 48.7519, lon: 2.1061, ...LFPN_ILS},
@@ -184,9 +192,9 @@ const IFR_DEFAULTS = {
     {id: 'LFPB', name: 'Paris-Le Bourget', lat: 48.9694, lon: 2.4414, ...ILS_STD},
     {id: 'LFPG', name: 'Paris-CDG', lat: 49.0097, lon: 2.5478, ...ILS_STD},
     {id: 'LFOB', name: 'Beauvais-Tillé', lat: 49.4544, lon: 2.1128, ...ILS_STD},
-    {id: 'LFPT', name: 'Pontoise', lat: 49.0966, lon: 2.0408, iap: true, dh: null, vis: null, verified: false, note: 'Minima à renseigner depuis l’IAC'}]},
+    {id: 'LFPT', name: 'Pontoise', lat: 49.0966, lon: 2.0408, ...LFPT_RNP}]},
   canavia: {dest: 'GCLP', ads: [
-    {id: 'GCLP', name: 'Gran Canaria', lat: 27.9319, lon: -15.3866, ...ILS_STD},
+    {id: 'GCLP', name: 'Gran Canaria', lat: 27.9319, lon: -15.3866, ...GCLP_ILS},
     {id: 'GCTS', name: 'Tenerife Sur', lat: 28.0445, lon: -16.5725, ...ILS_STD},
     {id: 'GCXO', name: 'Tenerife Norte', lat: 28.4827, lon: -16.3415, ...ILS_STD},
     {id: 'GCFV', name: 'Fuerteventura', lat: 28.4527, lon: -13.8638, ...ILS_STD},
@@ -268,8 +276,12 @@ function migrate(s) {
   if (!s.solo) s.solo = {tdp: 1200, elev: 538, xwind: 15};
   if (!s.wb) { const p = {id: 'wb1', reg: '', ...JSON.parse(JSON.stringify(WB_TEMPLATES.c172s)), empty: {w: 0, arm: 0}, verified: false}; s.wb = {profiles: [p], sel: p.id, load: {}, inKg: true, inL: true}; }
   for (const pr of WB_PRESETS) if (!s.wb.profiles.some(x => x.id === pr.id)) s.wb.profiles.push(JSON.parse(JSON.stringify(pr)));
-  if (!s.ifr) s.ifr = JSON.parse(JSON.stringify(IFR_DEFAULTS));
-  { const a = (s.ifr.astonfly.ads || []).find(x => x.id === 'LFPN'); if (a && a.dh == null) Object.assign(a, LFPN_ILS); }
+  if (!s.ifr) { s.ifr = JSON.parse(JSON.stringify(IFR_DEFAULTS)); s.ifrVer = 2; }
+  if ((s.ifrVer || 0) < 2) {
+    const put = (site, id, data) => { const a = (s.ifr[site].ads || []).find(x => x.id === id); if (a) { delete a.dh; delete a.vis; Object.assign(a, JSON.parse(JSON.stringify(data))); } };
+    put('astonfly', 'LFPN', LFPN_ILS); put('astonfly', 'LFPT', LFPT_RNP); put('canavia', 'GCLP', GCLP_ILS);
+    s.ifrVer = 2;
+  }
   { const a = (s.ifr.canavia.ads || []).find(x => x.id === 'GCLB'); if (a && !a.verified) Object.assign(a, GCLB_NOIAP); }
   if (!Array.isArray(s.deadlines)) s.deadlines = DL_DEFAULTS.map((name, i) => ({id: 'dl' + i, name, date: '', note: ''}));
   if (!s.wx.origin) s.wx.origin = 'LFPN';
@@ -1276,8 +1288,8 @@ function ifrPeriodCard(pr, tz, I) {
   const altAd = pr.alt && I.ads.find(a => a.id === pr.alt.id);
   return `<div class="card">
     <div class="top"><h3>${esc(pr.label)} <span class="muted" style="font-weight:400">arrivée ${hm(pr.start)}–${hm(pr.end)}</span></h3><span class="pct">${p == null ? '—' : p + ' %'}</span></div>
-    <span class="verdict ${cls}">${txt}</span>
-    <div class="hrs" style="grid-template-columns:repeat(${Math.max(1, pr.hours.length)},minmax(0,1fr))">${pr.hours.map(h => `<div title="${h.p == null ? 'pas de données' : `${Math.round(h.p * 100)} % des modèles : destination aux minima et dégagement trouvé si nécessaire${h.alt ? ` (${h.alt})` : ''}`}"><i class="${h.p == null ? 'n' : h.p >= 0.75 ? 'g' : h.p >= 0.5 ? 'a' : 'r'}"></i>${new Date(h.t).toLocaleTimeString('fr-FR', {timeZone: tz, hour: '2-digit'}).replace(/\D/g, '')}</div>`).join('')}</div>
+    <span class="verdict ${cls}">${txt}</span>${pr.destApp ? ` <span class="muted">Approche probable : ${esc(pr.destApp)}</span>` : ''}
+    <div class="hrs" style="grid-template-columns:repeat(${Math.max(1, pr.hours.length)},minmax(0,1fr))">${pr.hours.map(h => `<div title="${h.p == null ? 'pas de données' : `${h.app ? h.app + ' · ' : ''}${Math.round(h.p * 100)} % des modèles : destination aux minima et dégagement trouvé si nécessaire${h.alt ? ` (${h.alt})` : ''}`}"><i class="${h.p == null ? 'n' : h.p >= 0.75 ? 'g' : h.p >= 0.5 ? 'a' : 'r'}"></i>${new Date(h.t).toLocaleTimeString('fr-FR', {timeZone: tz, hour: '2-digit'}).replace(/\D/g, '')}</div>`).join('')}</div>
     <p style="margin:8px 0 0">${!pr.altNeeded ? '<b>Dégagement non requis</b> <span class="muted">(plafond ≥ DH/MDH + 1 000 ft et visi ≥ 5 km à destination, ETA ± 1 h)</span>'
       : pr.alt ? `<b>Dégagement proposé : ${esc(pr.alt.id)} ${esc(pr.alt.name)}</b> <span class="muted">à ${Math.round(pr.alt.nm)} NM · minima de planification ${esc(pr.alt.need)}${altAd && !altAd.verified ? ' · minima à confirmer' : ''}</span>`
       : '<b class="warn">Aucun dégagement ne respecte les minima de planification</b>'}</p>
@@ -1285,13 +1297,17 @@ function ifrPeriodCard(pr, tz, I) {
   </div>`;
 }
 
+const appList = a => (a.apps && a.apps.length ? a.apps : [{name: '', dh: a.dh, vis: a.vis}]);
+const appSummary = a => !a.iap ? 'pas d’approche aux instruments'
+  : appList(a).map(x => `${x.name ? x.name + ' ' : ''}${x.dh ?? '?'} ft / ${x.vis ?? '?'} m`).join(' · ') + (a.verified ? '' : ' (à confirmer)');
+
 function viewIfr(site) {
   const cfg = FC_SITES[site], I = S.ifr[site], busy = ifrState.busy[site];
   const c = ifrCache[site] && ifrCache[site].key === ifrKey(site) ? ifrCache[site] : null;
   const D = I.ads.find(a => a.id === I.dest);
   return `<label for="ifr_dest" style="margin-top:4px">Destination IFR</label>
   <select id="ifr_dest">${I.ads.filter(a => a.iap).map(a => `<option value="${esc(a.id)}"${a.id === I.dest ? ' selected' : ''}>${esc(a.id)} ${esc(a.name)}</option>`).join('')}</select>
-  <p class="muted" style="margin:6px 0 0">${esc(dayLabel(fcDate(site)))}${D && D.dh != null ? ` · minima ${esc(D.id)} : DH/MDH ${D.dh} ft, visi ${D.vis} m${D.verified ? '' : ' (à confirmer)'}` : ''}</p>
+  <p class="muted" style="margin:6px 0 0">${esc(dayLabel(fcDate(site)))}${D ? ' · ' + esc(appSummary(D)) : ''}</p>
   ${ifrState.error[site] ? `<p class="warn">${esc(ifrState.error[site])}</p>` : ''}
   ${c ? c.r.periods.map(pr => ifrPeriodCard(pr, cfg.tz, I)).join('') : `<div class="card muted">${busy ? 'Calcul en cours…' : ifrState.error[site] ? 'Corrige la donnée signalée puis actualise.' : 'Pas encore de prévision.'}</div>`}
   <div class="card"><h3>Règles appliquées (Part-NCO)</h3>
@@ -1307,7 +1323,7 @@ function viewIfr(site) {
     ${I.ads.map((a, i) => `<div class="cl-item" data-ifr="${i}">
       <div class="top" style="margin:4px 0"><b>${esc(a.id)} <span class="muted" style="font-weight:400">${esc(a.name)}</span></b><button data-act="ifrDel" data-i="${i}" aria-label="Supprimer ${esc(a.id)}" style="color:var(--mute);padding:0 10px">×</button></div>
       <label class="chk" style="margin:0"><input type="checkbox" data-ik="iap"${a.iap ? ' checked' : ''}> Approche aux instruments</label>
-      ${a.iap ? `<div class="row"><div><label>DH/MDH (ft)</label><input data-ik="dh" inputmode="numeric" value="${a.dh ?? ''}"></div><div><label>Visi / RVR mini (m)</label><input data-ik="vis" inputmode="numeric" value="${a.vis ?? ''}"></div></div>`
+      ${a.iap ? appList(a).map((x, j) => `<div class="row" data-app="${j}"><div><label>${esc(x.name || 'Approche')} DH/MDH (ft)</label><input data-ik="dh" inputmode="numeric" value="${x.dh ?? ''}"></div><div><label>Visi / RVR mini (m)</label><input data-ik="vis" inputmode="numeric" value="${x.vis ?? ''}"></div></div>`).join('')
         : `<div class="row"><div><label>Altitude mini de sécurité IFR (ft)</label><input data-ik="msa" inputmode="numeric" value="${a.msa ?? 2000}"></div></div>`}
       ${a.note ? `<p class="muted" style="margin:4px 0">${esc(a.note)}</p>` : ''}
       <label class="chk" style="margin:0"><input type="checkbox" data-ik="verified"${a.verified ? ' checked' : ''}> Minima vérifiés sur la carte</label>
@@ -1711,7 +1727,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v24</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v25</p>`;
 }
 
 
@@ -1779,7 +1795,7 @@ const ACT = {
     const I = S.ifr[ui.fcSite];
     if (!/^[A-Z]{4}$/.test(id) || isNaN(lat) || isNaN(lon)) { toast('OACI à 4 lettres, latitude et longitude en degrés décimaux'); return; }
     if (I.ads.some(a => a.id === id)) { toast(id + ' existe déjà'); return; }
-    I.ads.push({id, name: '', lat, lon, iap: true, dh: null, vis: null, verified: false, note: 'Minima à renseigner depuis l’IAC'});
+    I.ads.push({id, name: '', lat, lon, iap: true, apps: [{name: '', rwy: null, dh: null, vis: null}], verified: false, note: 'Minima à renseigner depuis l’IAC'});
     ifrState.error[ui.fcSite] = ''; save(); render();
   },
   ifrReset() {
@@ -1978,7 +1994,11 @@ document.addEventListener('change', e => {
   if (t.dataset.ik) {
     const a = S.ifr[ui.fcSite].ads[+t.closest('[data-ifr]').dataset.ifr], k = t.dataset.ik;
     if (k === 'iap' || k === 'verified') a[k] = t.checked;
-    else { const n = parseInt(t.value, 10); a[k] = isNaN(n) ? null : n; }
+    else {
+      const n = parseInt(t.value, 10), row = t.closest('[data-app]');
+      if (row) { if (!a.apps || !a.apps.length) a.apps = [{name: '', rwy: null, dh: a.dh ?? null, vis: a.vis ?? null}]; a.apps[+row.dataset.app][k] = isNaN(n) ? null : n; }
+      else a[k] = isNaN(n) ? null : n;
+    }
     ifrState.error[ui.fcSite] = ''; save(); render();
   }
   if (t.name === 'fcsite') { ui.fcSite = t.value; try { localStorage.setItem('kitfi.fcsite', t.value); } catch (e) {} render(); }

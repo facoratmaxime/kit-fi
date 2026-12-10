@@ -207,25 +207,36 @@
     if (low == null && tt == null) return null;
     const ceil = low != null && low >= 60 && tt != null && td != null ? Math.max(0, Math.round((tt - td) * 4) * 100) : Infinity;
     const vis = at(h, 'visibility', i), wc = at(h, 'weather_code', i);
-    return {ceil, vis: vis == null ? Infinity : vis, ts: wc >= 95};
+    return {ceil, vis: vis == null ? Infinity : vis, ts: wc >= 95, wdir: at(h, 'wind_direction_10m', i), wspd: at(h, 'wind_speed_10m', i)};
   }
 
+  // Approach expected with the wind: runway with at most 5 kt of tailwind and the lowest minima;
+  // calm wind or unknown wind: lowest minima; only tailwind runways: the one with the most headwind
+  const appsOf = ad => (ad.apps && ad.apps.length ? ad.apps : [{name: '', rwy: null, dh: ad.dh, vis: ad.vis}]);
+  function appFor(ad, w) {
+    const apps = appsOf(ad), lowest = list => list.reduce((a, b) => (b.dh < a.dh ? b : a));
+    if (apps.length === 1) return apps[0];
+    if (!w || w.wdir == null || w.wspd == null || w.wspd < 5) return lowest(apps);
+    const head = a => (a.rwy == null ? 0 : w.wspd * Math.cos((w.wdir - a.rwy) * Math.PI / 180));
+    const ok = apps.filter(a => head(a) >= -5);
+    return ok.length ? lowest(ok) : apps.reduce((a, b) => (head(b) > head(a) ? b : a));
+  }
   // Destination usable at ETA (aerodrome operating minima): visibility at or above the approach minimum,
   // and for a type A approach (MDH 250 ft or more) a ceiling at or above the MDH
   function destOk(w, ad) {
     if (!w) return null;
-    return w.vis >= ad.vis && (ad.dh < 250 || w.ceil >= ad.dh) && !w.ts;
+    const a = appFor(ad, w);
+    return w.vis >= a.vis && (a.dh < 250 || w.ceil >= a.dh) && !w.ts;
   }
   // NCO.OP.140: no destination alternate needed if, from 1 h before to 1 h after ETA, ceiling >= DH/MDH + 1 000 ft and visibility >= 5 km
-  function noAltNeeded(ws, ad) { return ws.every(w => w && w.ceil >= ad.dh + 1000 && w.vis >= 5000); }
+  function noAltNeeded(ws, ad) { return ws.every(w => w && w.ceil >= appFor(ad, w).dh + 1000 && w.vis >= 5000); }
   // NCO.OP.143 planning minima for a destination alternate over the same window
+  const altNeed = (ad, a) => !ad.iap ? {ceil: Math.max(2000, ad.msa || 0), vis: 5000}
+    : a.dh < 250 ? {ceil: a.dh + 200, vis: 1500} : {ceil: a.dh + 400, vis: 3000};
   function altPlanOk(ws, ad) {
-    const need = !ad.iap ? {ceil: Math.max(2000, ad.msa || 0), vis: 5000}
-      : ad.dh < 250 ? {ceil: ad.dh + 200, vis: 1500} : {ceil: ad.dh + 400, vis: 3000};
-    return ws.every(w => w && w.ceil >= need.ceil && w.vis >= need.vis && !w.ts);
+    return ws.every(w => { if (!w || w.ts) return false; const n = altNeed(ad, ad.iap ? appFor(ad, w) : null); return w.ceil >= n.ceil && w.vis >= n.vis; });
   }
-  const altNeedText = ad => !ad.iap ? `plafond ≥ ${Math.max(2000, ad.msa || 0)} ft, visi ≥ 5 km`
-    : ad.dh < 250 ? `plafond ≥ ${ad.dh + 200} ft, visi ≥ 1 500 m` : `plafond ≥ ${ad.dh + 400} ft, visi ≥ 3 km`;
+  const altNeedText = (ad, a) => { const n = altNeed(ad, a); return `${a && a.name ? a.name + ' : ' : ''}plafond ≥ ${n.ceil} ft, visi ≥ ${n.vis >= 3000 ? n.vis / 1000 + ' km' : n.vis + ' m'}`; };
   const distNm = (a, b) => {
     const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
@@ -237,9 +248,10 @@
     const D = ads.find(a => a.id === dest);
     if (!D) throw new Error('Destination inconnue');
     if (!D.iap) throw new Error(`${D.id} n’a pas d’approche aux instruments : choisis une autre destination IFR`);
-    if (D.dh == null || D.vis == null) throw new Error(`Renseigne les minima d’approche de ${D.id} (DH/MDH et visibilité)`);
+    const complete = a => appsOf(a).every(x => x.dh != null && x.vis != null);
+    if (!complete(D)) throw new Error(`Renseigne les minima d’approche de ${D.id} (DH/MDH et visibilité)`);
     // Usable alternates: with complete approach minima, or without any instrument approach (NCO.OP.143 case 3)
-    const alts = ads.filter(a => a.id !== dest && (a.iap === false || (a.dh != null && a.vis != null))).map(a => ({...a, nm: distNm(D, a)})).sort((a, b) => a.nm - b.nm);
+    const alts = ads.filter(a => a.id !== dest && (a.iap === false || complete(a))).map(a => ({...a, nm: distNm(D, a)})).sort((a, b) => a.nm - b.nm);
     const pts = [D, ...alts];
     const res = await Promise.allSettled(MODELS.map(m => fetchPoints(pts, m, fetchFn)));
     const ok = res.filter(x => x.status === 'fulfilled').map(x => x.value);
@@ -250,20 +262,22 @@
         const mid = t + HOUR / 2;
         if (mid < pr.start || mid >= pr.end) continue;
         let n = 0, good = 0, needAlt = 0, destBad = 0;
-        const altCount = {};
+        const altCount = {}, appCount = {}, altApp = {};
         for (const m of ok) {
           const win = [t - HOUR, t, t + HOUR].map(x => wxAt(m, D.id, x));
           if (!win[1]) continue;
           n++;
+          const da = appFor(D, win[1]).name; appCount[da] = (appCount[da] || 0) + 1;
           if (!destOk(win[1], D)) { destBad++; continue; }
           if (noAltNeeded(win, D)) { good++; continue; }
           needAlt++;
           const a = alts.find(x => altPlanOk([t - HOUR, t, t + HOUR].map(y => wxAt(m, x.id, y)), x));
-          if (a) { good++; altCount[a.id] = (altCount[a.id] || 0) + 1; }
+          if (a) { good++; altCount[a.id] = (altCount[a.id] || 0) + 1; altApp[a.id] = a.iap ? appFor(a, wxAt(m, a.id, t)) : null; }
         }
         // Proposed alternate: the nearest one that meets the planning minima in most models
         const alt = Object.keys(altCount).sort((a, b) => altCount[b] - altCount[a] || alts.find(x => x.id === a).nm - alts.find(x => x.id === b).nm)[0] || null;
-        hours.push({t, n, p: n ? good / n : null, needAlt: n ? needAlt / n : 0, destBad: n ? destBad / n : 0, alt});
+        const app = Object.keys(appCount).sort((a, b) => appCount[b] - appCount[a])[0] || '';
+        hours.push({t, n, p: n ? good / n : null, needAlt: n ? needAlt / n : 0, destBad: n ? destBad / n : 0, alt, altApp: alt ? altApp[alt] : null, app});
       }
       const known = hours.filter(h => h.p != null);
       const p = known.length ? Math.round(known.reduce((s, h) => s + h.p, 0) / known.length * 20) * 5 : null;
@@ -272,7 +286,11 @@
       for (const h of hours) if (h.alt && h.needAlt > 0) tally[h.alt] = (tally[h.alt] || 0) + 1;
       const altId = Object.keys(tally).sort((a, b) => tally[b] - tally[a] || alts.find(x => x.id === a).nm - alts.find(x => x.id === b).nm)[0];
       const alt = altId ? alts.find(x => x.id === altId) : null;
-      return {...pr, p, hours, alt: alt ? {id: alt.id, name: alt.name, nm: alt.nm, need: altNeedText(alt)} : null,
+      const appTally = {};
+      for (const h of hours) if (h.app) appTally[h.app] = (appTally[h.app] || 0) + 1;
+      const destApp = Object.keys(appTally).sort((a, b) => appTally[b] - appTally[a])[0] || '';
+      const aApp = alt ? (hours.find(h => h.alt === alt.id && h.altApp) || {}).altApp || appsOf(alt)[0] : null;
+      return {...pr, p, hours, destApp, alt: alt ? {id: alt.id, name: alt.name, nm: alt.nm, need: altNeedText(alt, alt.iap ? aApp : null)} : null,
         altNeeded: hours.some(h => h.needAlt > 0), destBadHours: hours.filter(h => h.destBad >= 0.5).map(h => h.t)};
     });
     return {dest: D.id, periods, models: ok.map(m => m.model)};
