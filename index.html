@@ -41,7 +41,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 
 <style>
 nav.tabs{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100vw;overflow:hidden;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:60px;min-width:0;padding:0 2px;color:var(--mute);text-decoration:none;font-size:12px;line-height:1.2;font-weight:600}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:60px;min-width:0;padding:0 1px;color:var(--mute);text-decoration:none;font-size:11px;letter-spacing:-.01em;line-height:1.2;font-weight:600}
 nav.tabs a span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav.tabs a[hidden]{display:none}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
@@ -60,7 +60,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a svg{width:22px;height:22px;flex:none}
 <main id="app"><p class="muted">Chargement…</p></main>
 <nav class="tabs" id="tabs">
   <a href="#vols" data-v="vols" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-20-6 4 6-4 6z"/></svg><span>Vols</span></a>
-  <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Factu</span></a>
+  <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Facturation</span></a>
   <a href="#debriefs" data-v="debriefs" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Débriefs</span></a>
   <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg><span>Météo</span></a>
   <a href="#astonfly" data-v="astonfly"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18"/><path d="M4 15l14-6 2 2-12 6-4-2z"/><path d="M9 11l-3-4h2l5 3"/></svg><span>Astonfly</span></a>
@@ -116,7 +116,7 @@ ul.fx{margin:6px 0 0;padding-left:18px;font-size:14px}ul.fx li{margin:2px 0}
 .chip button{min-height:32px;padding:2px 10px;border:0;background:none;color:var(--mute)}
 </style>
 
-<script src="forecast.js"></script>
+<script src="forecast.js?v=15"></script>
 <script>
 {
 // ---------- Constants ----------
@@ -455,10 +455,28 @@ function viewImport() {
     </div></div>`).join('') || '<div class="card muted">Aucun vol ce mois-ci.</div>'}`;
 }
 
+// Totals of one month over every client
+function monthTotals(ym) {
+  const groups = monthData(ym), t = {n: 0, min: 0, ht: 0, vat: 0};
+  for (const g of groups) { t.n += g.t.n; t.ht += g.t.ht; t.vat += g.t.vat; t.min += g.list.reduce((x, f) => x + f.durMin, 0); }
+  return t;
+}
+
+function viewYear(year) {
+  const rows = MONTHS.map((name, i) => { const ym = `${year}-${pad(i + 1)}`; return {ym, name, t: monthTotals(ym)}; });
+  const y = rows.reduce((a, r) => ({n: a.n + r.t.n, min: a.min + r.t.min, ht: a.ht + r.t.ht, vat: a.vat + r.t.vat}), {n: 0, min: 0, ht: 0, vat: 0});
+  return `<div class="card"><h3>Année ${esc(year)}</h3>
+    <div class="scroll"><table class="sum yr">
+      <tr class="muted"><td>Mois</td><td class="right">Vols</td><td class="right">Heures</td><td class="right">HT</td></tr>
+      ${rows.filter(r => r.t.n).map(r => `<tr data-act="pickMonth" data-id="${r.ym}" style="cursor:pointer${r.ym === ui.month ? ';font-weight:700;color:var(--acc)' : ''}"><td>${esc(r.name)}</td><td class="right">${r.t.n}</td><td class="right nowrap">${hhmm(r.t.min)}</td><td class="right nowrap">${eur(r.t.ht)}</td></tr>`).join('')}
+      <tr><td>Total</td><td class="right">${y.n}</td><td class="right nowrap">${hhmm(y.min)}</td><td class="right nowrap">${eur(y.ht)}</td></tr>
+    </table></div>
+    <p class="muted" style="margin:6px 0 0">TTC sur l’année : ${eur(y.ht + y.vat)}. Touche un mois pour l’afficher.</p></div>`;
+}
+
 function viewBilling() {
   if (ui.imp) return viewImport();
-  const groups = monthData(ui.month);
-  const total = groups.reduce((s, g) => s + g.t.ht, 0);
+  const groups = monthData(ui.month), mt = monthTotals(ui.month);
   const cards = groups.map((g, i) => `<div class="card">
       <div class="top"><h3>${esc(g.c.name)}</h3><span class="muted">${g.t.n} vol${g.t.n > 1 ? 's' : ''}</span></div>
       ${g.c.mode !== 'tiers' && !g.c.rate ? '<p class="warn">Taux horaire à renseigner dans Réglages</p>' : ''}
@@ -477,7 +495,12 @@ function viewBilling() {
     </div>`).join('');
   return `<div class="top"><h2>Facturation</h2><label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer Flightlogger<input type="file" id="flFile" accept=".csv,text/csv" hidden></label></div>
     <label for="b_month">Mois</label><input id="b_month" type="month" value="${esc(ui.month)}">
-    ${groups.length ? `<p class="muted">Total du mois : <b>${eur(total)} HT</b></p>${cards}` : '<div class="card muted">Aucun vol ce mois-ci.</div>'}`;
+    ${groups.length ? `<div class="card">
+      <div class="muted">Total ${esc(monthLabel(ui.month))}</div>
+      <div class="sub" style="margin-top:4px"><div><span class="muted">Heures de vol</span><br><b style="font-size:26px">${hhmm(mt.min)}</b><br><span class="muted">${dec(mt.min / 60)} h · ${mt.n} vol${mt.n > 1 ? 's' : ''}</span></div>
+        <div><span class="muted">Montant facturé</span><br><b style="font-size:26px">${eur(mt.ht)}</b><br><span class="muted">HT · ${eur(mt.ht + mt.vat)} TTC</span></div></div>
+    </div>${cards}` : '<div class="card muted">Aucun vol ce mois-ci.</div>'}
+    ${S.flights.length ? viewYear(ui.month.slice(0, 4)) : ''}`;
 }
 
 function newDebrief(fromFlight) {
@@ -1078,6 +1101,8 @@ function periodCard(pr, tz) {
 }
 
 function viewForecast(site) {
+  if (!window.FIT_FORECAST || typeof FIT_FORECAST.dayOutlook !== 'function')
+    return `<h2>${esc(FC_SITES[site].title)}</h2><div class="card warn">Le module de prévision n’est pas chargé (version en cache ou pas de réseau). Ferme complètement l’app puis rouvre-la avec du réseau.</div>`;
   const cfg = FC_SITES[site], c = fcCache[site] && fcCache[site].key === fcKey(site) ? fcCache[site] : null, busy = ol.busy[site];
   const tzName = cfg.tz === 'Europe/Paris' ? 'heure de Paris' : 'heure des Canaries';
   return `<div class="top"><h2>${esc(cfg.title)}</h2><button class="pri" data-act="olRefresh" data-id="${site}"${busy ? ' disabled' : ''}>${busy ? 'Calcul…' : 'Actualiser'}</button></div>
@@ -1139,7 +1164,7 @@ function viewSettings() {
       <label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       <button class="danger" data-act="reset">Tout effacer</button></div>
   </div>
-  <p class="muted">Flight Instructor tools · v13</p>`;
+  <p class="muted">Flight Instructor tools · v15</p>`;
 }
 
 // ---------- Router ----------
@@ -1152,7 +1177,7 @@ function render() {
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   flightPreview();
   if (v === 'heures') calcRefresh();
-  if (FC_SITES[v] && !ol.busy[v] && !ol.error[v] && (!fcCache[v] || fcCache[v].key !== fcKey(v) || Date.now() - fcCache[v].t > 3600000)) loadOutlook(v);
+  if (FC_SITES[v] && window.FIT_FORECAST && FIT_FORECAST.dayOutlook && !ol.busy[v] && !ol.error[v] && (!fcCache[v] || fcCache[v].key !== fcKey(v) || Date.now() - fcCache[v].t > 3600000)) loadOutlook(v);
   if (v === 'meteo' && S.wx.sortGeo && !geo.busy && (!myPos || Date.now() - myPos.t > 600000)) locate(true);
   // Refresh weather when opening the page with data older than 10 minutes
   if (v === 'meteo' && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 600000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) fetchWx();
@@ -1188,6 +1213,7 @@ const ACT = {
     if (!confirm(`Supprimer ${c.name} ?`)) return; S.clients.splice(i, 1); save(); render();
   },
   wxRefresh() { fetchWx(); },
+  pickMonth(ym) { ui.month = ym; render(); window.scrollTo(0, 0); },
   olRefresh(site) { ol.error[site] = ''; loadOutlook(site); },
   async olTest() {
     if (!S.ast.topic) { toast('Renseigne d’abord le sujet ntfy'); return; }
