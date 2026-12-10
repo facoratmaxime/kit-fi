@@ -43,7 +43,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 nav.tabs{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100vw;overflow:hidden;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:60px;min-width:0;padding:0 1px;color:var(--mute);text-decoration:none;font-size:11px;letter-spacing:-.01em;line-height:1.2;font-weight:600}
 nav.tabs a span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-nav.tabs a[hidden]{display:none}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc)}
+nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::after{content:'';position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#e53935}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 </style>
@@ -146,6 +146,32 @@ const STD_LEVELS = ['Non observé', 'Sous le standard', 'Standard', 'Au-dessus d
 const TYPES = ['SPIC IR', 'UPRT', 'IR', 'VFR', 'Nuit', 'CRI', 'PPL', 'CPL', 'Prorogation'];
 // Astonfly: flat amount per flight depending on the block, given VAT included
 const ASTONFLY_TIERS = {mode: 'tiers', tierUnit: 'flight', tiers: [{name: 'A', ttc: 80}, {name: 'B', ttc: 100}, {name: 'C', ttc: 120}]};
+// Template from the Cessna 172S POH (normal category). To check against the aircraft's own POH and weighing report.
+const WB_TEMPLATES = {
+  c172s: {name: 'Cessna 172S', mass: 'lb', arm: 'in', fuelUnit: 'gal', fuelDensity: 6, mtow: 2550,
+    stations: [{id: 'front', label: 'Pilote + passager avant', arm: 37}, {id: 'rear', label: 'Passagers arrière', arm: 73},
+      {id: 'bagA', label: 'Bagages zone A', arm: 95, max: 120}, {id: 'bagB', label: 'Bagages zone B', arm: 123, max: 50}],
+    combos: [{ids: ['bagA', 'bagB'], max: 120, label: 'Bagages A + B'}],
+    fuel: {arm: 48, max: 53},
+    envelope: [[35, 1500], [35, 1950], [41, 2550], [47.3, 2550], [47.3, 1500]]}
+};
+// Aircraft from Canavia W&B worksheets (FOR-OPV-009): fuel at 0.7 kg/L as on the sheets
+const WB_PRESETS = [
+  {id: 'ec-njf', reg: 'EC-NJF', name: 'Tecnam P2008-JC', mass: 'kg', arm: 'cm', fuelUnit: 'L', fuelDensity: 0.7, mtow: 650,
+    empty: {w: 439, arm: 84000 / 439},
+    stations: [{id: 'front', label: 'Pilote + passager avant', arm: 180}, {id: 'bag', label: 'Bagages', arm: 242, max: 20}],
+    fuel: {arm: 221, max: 120},
+    envelope: [[184, 400], [184, 650], [198, 650], [198, 400]], verified: true,
+    source: 'Fiche Canavia FOR-OPV-009-2008JC (261028-3) : centrage 184–198 cm jusqu’à 650 kg'},
+  {id: 'f-hati', reg: 'F-HATI', name: 'Pipistrel Virus SW121', mass: 'kg', arm: 'mm', fuelUnit: 'L', fuelDensity: 0.7, mtow: 600,
+    empty: {w: 370, arm: 276},
+    stations: [{id: 'front', label: 'Pilote + passager avant', arm: 370}, {id: 'bag', label: 'Bagages', arm: 1160, max: 10}],
+    fuel: {arm: 215, max: 99},
+    envelope: [[267, 410], [267, 482], [290, 600], [356, 600], [356, 410]], verified: true,
+    source: 'Fiche Canavia FOR-OPV-009-PIVI (260528-1) : enveloppe relevée sur le graphique de la fiche'}
+];
+// Default regulatory deadlines (dates filled in by the user)
+const DL_DEFAULTS = ['Visite médicale classe 1', 'FI(A)', 'CRI(A) MEP', 'IRI(A)', 'FI-UPRT(A)', 'Qualification SEP(land)', 'Qualification MEP(land)', 'IR(A)'];
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 // ---------- Helpers ----------
@@ -217,6 +243,9 @@ function migrate(s) {
   if (!s.ast) s.ast = {from: 8, to: 18, topic: ''};
   if (!s.redLevel) s.redLevel = 40;
   if (!s.solo) s.solo = {tdp: 1200, elev: 538, xwind: 15};
+  if (!s.wb) { const p = {id: 'wb1', reg: '', ...JSON.parse(JSON.stringify(WB_TEMPLATES.c172s)), empty: {w: 0, arm: 0}, verified: false}; s.wb = {profiles: [p], sel: p.id, load: {}, inKg: true, inL: true}; }
+  for (const pr of WB_PRESETS) if (!s.wb.profiles.some(x => x.id === pr.id)) s.wb.profiles.push(JSON.parse(JSON.stringify(pr)));
+  if (!Array.isArray(s.deadlines)) s.deadlines = DL_DEFAULTS.map((name, i) => ({id: 'dl' + i, name, date: '', note: ''}));
   if (!s.wx.origin) s.wx.origin = 'LFPN';
   if (!s.wx.speed) s.wx.speed = 100;
   for (const c of s.clients) {
@@ -257,7 +286,7 @@ function amounts(f) {
 }
 
 // UI state that is not persisted
-const ui = {soloChk: new Set(), soloChkOpen: false, fcSite: (() => { try { return localStorage.getItem('kitfi.fcsite') || 'astonfly'; } catch (e) { return 'astonfly'; } })(), tool: 'heures', open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
+const ui = {statPeriod: '12m', soloChk: new Set(), soloChkOpen: false, fcSite: (() => { try { return localStorage.getItem('kitfi.fcsite') || 'astonfly'; } catch (e) { return 'astonfly'; } })(), tool: 'heures', open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
 
 // ---------- Views ----------
 function viewFlights() {
@@ -1191,11 +1220,12 @@ const viewPrevisions = () => viewForecast(ui.fcSite);
 // ---------- Tools: flight time calculator and red night light ----------
 function viewTools() {
   const t = ui.tool;
-  return `<div class="seg" style="grid-template-columns:repeat(2,1fr);margin:4px 0 6px" role="radiogroup" aria-label="Outil">
-      <label><input type="radio" name="tool" value="heures"${t === 'heures' ? ' checked' : ''}><span>Heures</span></label>
-      <label><input type="radio" name="tool" value="light"${t === 'light' ? ' checked' : ''}><span>Lumière rouge</span></label>
+  const TOOLS = [['heures', 'Heures'], ['light', 'Lumière rouge'], ['dl', 'Échéances'], ['wb', 'Centrage'], ['stats', 'Logbook']];
+  const views = {heures: viewCalc, light: viewLight, dl: viewDeadlines, wb: viewWB, stats: viewStats};
+  return `<div class="seg" style="grid-template-columns:repeat(3,1fr);margin:4px 0 6px" role="radiogroup" aria-label="Outil">
+      ${TOOLS.map(([v, l]) => `<label><input type="radio" name="tool" value="${v}"${t === v ? ' checked' : ''}><span>${l}${v === 'dl' && dlUrgent() ? ' •' : ''}</span></label>`).join('')}
     </div>
-    ${t === 'light' ? viewLight() : viewCalc()}`;
+    ${(views[t] || viewCalc)()}`;
 }
 
 function viewLight() {
@@ -1258,6 +1288,251 @@ function redOff() {
 document.addEventListener('visibilitychange', () => { if (red.el && document.visibilityState === 'visible') keepAwake(); });
 // Leaving fullscreen with the system back gesture also switches the light off
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && red.el) redOff(); });
+
+// ---------- Regulatory deadlines ----------
+const daysTo = iso => Math.round((Date.parse(iso + 'T00:00:00') - Date.parse(today() + 'T00:00:00')) / 864e5);
+function dlStatus(d) {
+  if (!d.date) return {cls: 'v-na', txt: 'Date à renseigner', n: Infinity};
+  const n = daysTo(d.date);
+  if (n < 0) return {cls: 'v-ko', txt: `Expiré depuis ${-n} j`, n};
+  if (n <= 30) return {cls: 'v-ko', txt: `${n} j restants`, n};
+  if (n <= 90) return {cls: 'v-mid', txt: `${n} j restants`, n};
+  return {cls: 'v-ok', txt: n > 60 ? `${Math.floor(n / 30.4)} mois restants` : `${n} j restants`, n};
+}
+const dlUrgent = () => (S.deadlines || []).some(d => d.date && daysTo(d.date) <= 30);
+
+function viewDeadlines() {
+  const list = [...S.deadlines].sort((a, b) => dlStatus(a).n - dlStatus(b).n);
+  return `<div class="top"><h2>Échéances</h2><button data-act="dlIcs">Agenda (.ics)</button></div>
+  <label class="btn" style="margin:0 0 10px;display:inline-flex;align-items:center;color:var(--ink)">Importer des échéances (.json)<input type="file" id="dlFile" accept="application/json,.json" hidden></label>
+  <p class="muted" style="margin-top:0">Rouge : expiré ou moins de 30 jours · orange : moins de 90 jours. Un point sur l’onglet signale une échéance à moins de 30 jours.</p>
+  ${list.map(d => { const st = dlStatus(d); return `<div class="card" style="padding:10px 14px">
+    <div class="top" style="margin:0"><input data-dl="${esc(d.id)}" data-k="name" value="${esc(d.name)}" aria-label="Intitulé" style="font-weight:700;border:0;background:none;padding:6px 0;min-height:36px">
+      <button data-act="dlDel" data-id="${esc(d.id)}" aria-label="Supprimer ${esc(d.name)}" style="color:var(--mute);padding:0 10px">×</button></div>
+    <div class="row" style="align-items:center">
+      <div><label style="margin-top:0">Valable jusqu’au</label><input type="date" data-dl="${esc(d.id)}" data-k="date" value="${esc(d.date || '')}"></div>
+      <div><span class="verdict ${st.cls}">${st.txt}</span>${d.date ? `<div class="muted" style="margin-top:4px">${esc(new Date(d.date + 'T12:00:00').toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'}))}</div>` : ''}</div>
+    </div>
+    <input data-dl="${esc(d.id)}" data-k="note" value="${esc(d.note || '')}" placeholder="Note (ex. prorogation par AoC, séminaire…)" style="margin-top:8px" aria-label="Note">
+  </div>`; }).join('')}
+  <div class="bar"><button class="pri" data-act="dlAdd">+ Échéance</button></div>
+  <p class="muted">« Agenda (.ics) » crée un fichier à importer dans Google Agenda ou Calendrier : un événement à chaque date d’expiration et un rappel 60 jours avant, qui t’envoient les notifications de ton agenda.</p>`;
+}
+
+function deadlinesIcs() {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const ymd = iso => iso.replace(/-/g, '');
+  const next = iso => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+  const minus = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  const txt = v => String(v).replace(/[\\,;]/g, m => '\\' + m).replace(/\n/g, '\\n');
+  const ev = (uid, day, summary, desc) => ['BEGIN:VEVENT', `UID:${uid}@fi-tools`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${ymd(day)}`,
+    `DTEND;VALUE=DATE:${ymd(next(day))}`, `SUMMARY:${txt(summary)}`, `DESCRIPTION:${txt(desc)}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15H', `DESCRIPTION:${txt(summary)}`, 'END:VALARM', 'END:VEVENT'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Flight Instructor tools//FR', 'CALSCALE:GREGORIAN'];
+  for (const d of S.deadlines.filter(x => x.date)) {
+    lines.push(...ev(d.id + '-exp', d.date, `Expiration ${d.name}`, d.note || ''));
+    lines.push(...ev(d.id + '-r60', minus(d.date, 60), `Rappel : ${d.name} expire le ${fmtDate(d.date)}`, d.note || ''));
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
+
+// ---------- Mass and balance ----------
+const KG_LB = 2.20462, L_GAL = 3.78541;
+const wbProfile = () => S.wb.profiles.find(p => p.id === S.wb.sel) || S.wb.profiles[0];
+const wbLoad = p => (S.wb.load[p.id] = S.wb.load[p.id] || {st: {}, fuel: 0, burn: 0});
+
+// Point in polygon (x = arm, y = mass)
+function inside(pt, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+
+// Everything in the profile's units; user inputs converted from kg / litres when asked
+function wbCompute(p) {
+  const L = wbLoad(p), kg = S.wb.inKg && p.mass === 'lb', lit = S.wb.inL && p.fuelUnit === 'gal';
+  const m = v => (+v || 0) * (kg ? KG_LB : 1);
+  const fuelQty = v => (+v || 0) / (lit ? L_GAL : 1);
+  const issues = [];
+  let w = p.empty.w, mom = p.empty.w * p.empty.arm;
+  for (const st of p.stations) {
+    const x = m(L.st[st.id]);
+    if (st.max && x > st.max) issues.push(`${st.label} : ${Math.round(x)} ${p.mass} > ${st.max} ${p.mass} max`);
+    w += x; mom += x * st.arm;
+  }
+  for (const c of p.combos || []) {
+    const x = c.ids.reduce((a, id) => a + m(L.st[id]), 0);
+    if (x > c.max) issues.push(`${c.label} : ${Math.round(x)} ${p.mass} > ${c.max} ${p.mass} max`);
+  }
+  const fq = fuelQty(L.fuel), bq = Math.min(fq, fuelQty(L.burn));
+  if (fq > p.fuel.max) issues.push(`Carburant : ${dec(fq)} ${p.fuelUnit} > ${p.fuel.max} ${p.fuelUnit} utilisables`);
+  const fw = fq * p.fuelDensity, bw = bq * p.fuelDensity;
+  const to = {w: w + fw, arm: (mom + fw * p.fuel.arm) / (w + fw)};
+  const ldg = {w: w + fw - bw, arm: (mom + (fw - bw) * p.fuel.arm) / (w + fw - bw)};
+  if (to.w > p.mtow) issues.push(`Masse au décollage ${Math.round(to.w)} ${p.mass} > MTOW ${p.mtow} ${p.mass}`);
+  if (!inside([to.arm, to.w], p.envelope)) issues.push('Centrage au décollage hors enveloppe');
+  if (!inside([ldg.arm, ldg.w], p.envelope)) issues.push('Centrage à l’atterrissage hors enveloppe');
+  return {to, ldg, issues, fq, bq};
+}
+
+function wbChart(p, r) {
+  const xs = p.envelope.map(e => e[0]), ys = p.envelope.map(e => e[1]);
+  const ax = Math.min(...xs, r.to.arm, r.ldg.arm), bx = Math.max(...xs, r.to.arm, r.ldg.arm), px = (bx - ax) * 0.08 || 1;
+  const ay = Math.min(...ys, r.ldg.w), by = Math.max(...ys, r.to.w), py = (by - ay) * 0.1 || 10;
+  const x0 = ax - px, x1 = bx + px, y0 = ay - py, y1 = by + py;
+  const W = 340, H = 220, L = 44, B = 26, sx = v => L + (v - x0) / (x1 - x0) * (W - L - 8), sy = v => H - B - (v - y0) / (y1 - y0) * (H - B - 8);
+  const ticks = (a, b, n) => { const st = (b - a) / n; return Array.from({length: n + 1}, (_, i) => a + i * st); };
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Enveloppe de centrage">
+    ${ticks(y0, y1, 4).map(v => `<line x1="${L}" x2="${W - 8}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)"/><text x="${L - 4}" y="${sy(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${Math.round(v)}</text>`).join('')}
+    ${ticks(x0, x1, 4).map(v => `<text x="${sx(v)}" y="${H - 8}" font-size="10" text-anchor="middle" fill="var(--mute)">${dec(Math.round(v * 10) / 10)}</text>`).join('')}
+    <polygon points="${p.envelope.map(e => sx(e[0]) + ',' + sy(e[1])).join(' ')}" fill="rgba(31,138,76,.15)" stroke="#1f8a4c" stroke-width="2"/>
+    <line x1="${sx(r.to.arm)}" y1="${sy(r.to.w)}" x2="${sx(r.ldg.arm)}" y2="${sy(r.ldg.w)}" stroke="var(--ink)" stroke-dasharray="4 3"/>
+    <circle cx="${sx(r.to.arm)}" cy="${sy(r.to.w)}" r="6" fill="var(--acc)"/>
+    <circle cx="${sx(r.ldg.arm)}" cy="${sy(r.ldg.w)}" r="5" fill="var(--card)" stroke="var(--acc)" stroke-width="2.5"/>
+  </svg>`;
+}
+
+function viewWB() {
+  const p = wbProfile();
+  if (!p) return `<div class="top"><h2>Masse et centrage</h2></div><div class="card">Aucun avion.<div class="bar"><button class="pri" data-act="wbNew">+ Avion (modèle C172S)</button></div></div>`;
+  const L = wbLoad(p), r = wbCompute(p), kg = S.wb.inKg && p.mass === 'lb', lit = S.wb.inL && p.fuelUnit === 'gal';
+  const mU = kg ? 'kg' : p.mass, fU = lit ? 'L' : p.fuelUnit, toKg = v => p.mass === 'lb' ? v / KG_LB : v;
+  const noEmpty = !p.empty.w || !p.empty.arm, ok = !r.issues.length && !noEmpty;
+  return `<div class="top"><h2>Masse et centrage</h2></div>
+  <div class="card">
+    <label for="wb_sel" style="margin-top:0">Avion</label>
+    <select id="wb_sel">${S.wb.profiles.map(x => `<option value="${esc(x.id)}"${x.id === p.id ? ' selected' : ''}>${esc(x.reg || 'Sans immat')} · ${esc(x.name)}</option>`).join('')}</select>
+    ${p.verified ? '' : '<p class="warn">Données du modèle à vérifier avec le POH et la fiche de pesée de cet avion (cocher en bas une fois vérifié).</p>'}
+    ${noEmpty ? `<p class="warn">Renseigne la masse à vide et son bras (fiche de pesée) dans « Données de l’avion ».</p>` : ''}
+    ${p.mass === 'lb' || p.fuelUnit === 'gal' ? `<div class="row" style="margin-top:4px">
+      ${p.mass === 'lb' ? `<label class="chk"><input type="checkbox" id="wb_kg"${S.wb.inKg ? ' checked' : ''}> Saisir les masses en kg</label>` : ''}
+      ${p.fuelUnit === 'gal' ? `<label class="chk"><input type="checkbox" id="wb_l"${S.wb.inL ? ' checked' : ''}> Carburant en litres</label>` : ''}
+    </div>` : ''}
+    ${p.stations.map(st => `<label for="wb_${st.id}">${esc(st.label)} (${mU})${st.max ? ` <span class="muted">max ${kg ? Math.round(st.max / KG_LB) : st.max}</span>` : ''}</label>
+      <input id="wb_${st.id}" data-wb="${st.id}" inputmode="decimal" value="${L.st[st.id] || ''}" placeholder="0">`).join('')}
+    <div class="row">
+      <div><label for="wb_fuel">Carburant au départ (${fU})</label><input id="wb_fuel" data-wbf="fuel" inputmode="decimal" value="${L.fuel || ''}" placeholder="0"></div>
+      <div><label for="wb_burn">Consommé en vol (${fU})</label><input id="wb_burn" data-wbf="burn" inputmode="decimal" value="${L.burn || ''}" placeholder="0"></div>
+    </div>
+  </div>
+  <div class="card" id="wbRes">${wbResult(p, r, ok, noEmpty, toKg)}</div>
+  <details class="card set" data-sec="wb-data"${secOpen('wb-data')}>
+    <summary><div><h3>Données de l’avion</h3><span class="muted">${esc(p.reg || 'Sans immat')} · à vide ${p.empty.w || '?'} ${p.mass} au bras ${p.empty.arm || '?'} ${p.arm}</span></div></summary>
+    <div class="row">
+      <div><label>Immatriculation</label><input data-wbp="reg" value="${esc(p.reg)}" style="text-transform:uppercase"></div>
+      <div><label>Masse à vide (${p.mass})</label><input data-wbp="empty.w" inputmode="decimal" value="${p.empty.w || ''}"></div>
+      <div><label>Bras à vide (${p.arm})</label><input data-wbp="empty.arm" inputmode="decimal" value="${p.empty.arm || ''}"></div>
+    </div>
+    ${p.source ? `<p class="muted">Source : ${esc(p.source)}.</p>` : ''}
+    <p class="muted">Bras = moment ÷ masse, d’après la fiche de pesée. MTOW ${p.mtow} ${p.mass}, carburant utilisable ${p.fuel.max} ${p.fuelUnit} au bras ${p.fuel.arm} ${p.arm}.</p>
+    <label class="chk"><input type="checkbox" data-wbp="verified"${p.verified ? ' checked' : ''}> Données vérifiées avec le POH et la fiche de pesée</label>
+    <details style="margin-top:6px"><summary class="muted" style="cursor:pointer;min-height:32px">Profil complet (JSON, avancé)</summary>
+      <textarea id="wb_json" rows="10" spellcheck="false" style="font:13px ui-monospace,Menlo,monospace">${esc(JSON.stringify(p, null, 1))}</textarea>
+      <div class="bar"><button data-act="wbJson">Appliquer le JSON</button></div>
+    </details>
+    <div class="bar"><button data-act="wbNew">+ Avion (modèle C172S)</button><button class="danger" data-act="wbDel">Supprimer cet avion</button></div>
+  </details>`;
+}
+
+function wbResult(p, r, ok, noEmpty, toKg) {
+  const row = (lbl, x) => `<tr><td>${lbl}</td><td class="right nowrap">${Math.round(x.w)} ${p.mass}${p.mass === 'lb' ? ` <span class="muted">(${Math.round(toKg(x.w))} kg)</span>` : ''}</td><td class="right nowrap">${dec(Math.round(x.arm * 100) / 100)} ${p.arm}</td></tr>`;
+  return `<div class="top" style="margin:0"><h3>Résultat</h3><span class="verdict ${noEmpty ? 'v-na' : ok ? 'v-ok' : 'v-ko'}">${noEmpty ? 'Masse à vide manquante' : ok ? 'Dans les limites' : 'Hors limites'}</span></div>
+    ${noEmpty ? '<p class="muted">Le calcul démarre dès que la masse à vide et son bras sont renseignés.</p>' : `<table class="sum" style="margin-top:6px"><tr class="muted"><td></td><td class="right">Masse</td><td class="right">Centrage</td></tr>
+      ${row('Décollage', r.to)}${row('Atterrissage', r.ldg)}</table>`}
+    ${r.issues.length && !noEmpty ? `<ul class="fx">${r.issues.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${noEmpty ? '' : wbChart(p, r)}
+    <p class="muted" style="margin:6px 0 0">Masse (${p.mass}) en ordonnée, bras (${p.arm}) en abscisse. ● décollage · ○ atterrissage. Outil d’aide : la feuille de masse et centrage officielle de l’avion fait foi.</p>`;
+}
+
+function wbNewProfile() {
+  const t = WB_TEMPLATES.c172s;
+  return {id: uid(), reg: '', ...JSON.parse(JSON.stringify(t)), empty: {w: 0, arm: 0}, verified: false};
+}
+
+// ---------- Logbook statistics (every row of the Flightlogger export) ----------
+function storeLogbook(text) {
+  const rows = parseCsv(text.replace(/^﻿/, ''));
+  const head = (rows.shift() || []).map(h => h.trim());
+  if (!head.includes('remarks_and_endorsements')) return 0;
+  const by = Object.fromEntries((S.logbook || []).map(r => [r.k, r]));
+  let n = 0;
+  for (const raw of rows) {
+    const r = Object.fromEntries(head.map((h, i) => [h, (raw[i] || '').trim()]));
+    const [d, m, y] = r.date.split('.');
+    if (!y) continue;
+    const regM = r.registration.match(/[A-Z]{1,2}-[A-Z0-9]{3,5}/), reg = regM ? regM[0] : r.registration.replace(/\s+/g, '');
+    const up = r.remarks_and_endorsements.toUpperCase(), dep = r.departure_airport_name, arr = r.arrival_airport_name;
+    const client = /^GC/.test(dep) || /^GC/.test(arr) || /^EC-/.test(reg) || /CANAVIA|ATPL INTEGRATED|UPRT ADVANCED|CPL MODULAR/.test(up) ? 'Canavia'
+      : /^LF/.test(dep) || /^LF/.test(arr) || /^TNF/.test(up) ? 'Astonfly' : 'Autre';
+    const rec = {k: `${y}-${m}-${d}|${r.off_block}|${reg}`, date: `${y}-${m}-${d}`, type: r.type_of_aircraft.replace(/\s*\(.*\)\s*/, '').trim() || '?', reg, client,
+      tot: hmToMin(r.total), night: hmToMin(r.night), ifr: hmToMin(r.single_engine_ifr) + hmToMin(r.multi_engine_ifr),
+      me: hmToMin(r.multi_engine_vfr) + hmToMin(r.multi_engine_ifr), pic: hmToMin(r.pilot_in_command_time), fi: hmToMin(r.flight_instructor),
+      dual: hmToMin(r.dual), sim: hmToMin(r.synthetic_training) + hmToMin(r.instructor_synthetic_training), isim: hmToMin(r.instructor_synthetic_training),
+      ld: +r.landings_day || 0, ln: +r.landings_night || 0};
+    if (!by[rec.k]) n++;
+    by[rec.k] = rec;
+  }
+  S.logbook = Object.values(by).sort((a, b) => a.k.localeCompare(b.k));
+  save();
+  return n;
+}
+
+function statRange() {
+  const t = today(), y = t.slice(0, 4);
+  if (ui.statPeriod === 'year') return {from: `${y}-01-01`, to: t, label: `année ${y}`};
+  if (ui.statPeriod === 'all') return {from: '0000', to: t, label: 'tout le logbook'};
+  const d = new Date(); d.setFullYear(d.getFullYear() - 1); d.setDate(d.getDate() + 1);
+  return {from: d.toISOString().slice(0, 10), to: t, label: '12 derniers mois'};
+}
+
+function bars(rows, fmt) {
+  const max = Math.max(1, ...rows.map(r => r.v));
+  return rows.map(r => `<div style="display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;margin:4px 0;font-size:14px">
+    <span class="nowrap" style="overflow:hidden;text-overflow:ellipsis">${esc(r.l)}</span>
+    <span style="height:14px;border-radius:3px;background:var(--acc);width:${Math.max(2, r.v / max * 100)}%"></span>
+    <b class="right nowrap" style="font-variant-numeric:tabular-nums">${fmt(r.v)}</b></div>`).join('');
+}
+
+function viewStats() {
+  const all = S.logbook || [];
+  const head = `<div class="top"><h2>Logbook</h2><label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer CSV<input type="file" id="flLog" accept=".csv,text/csv" hidden></label></div>`;
+  if (!all.length) return head + `<div class="card muted">Importe l’export CSV du logbook Flightlogger (ici ou depuis Facturation) pour voir tes statistiques.</div>`;
+  const R = statRange(), rows = all.filter(r => r.date >= R.from && r.date <= R.to);
+  const sum = k => rows.reduce((a, r) => a + r[k], 0);
+  const tiles = [['Temps de vol', sum('tot')], ['Instructeur (FI)', sum('fi')], ['IFR', sum('ifr')], ['Nuit', sum('night')],
+    ['Multimoteur', sum('me')], ['Simulateur', sum('sim')]];
+  // FI time by month (flight instruction + instructor time in a simulator)
+  const months = {};
+  for (const r of rows) { const m = r.date.slice(0, 7); months[m] = (months[m] || 0) + r.fi + r.isim; }
+  const mRows = Object.keys(months).sort().map(m => ({l: new Date(m + '-15T12:00:00').toLocaleDateString('fr-FR', {month: 'short', year: '2-digit'}), v: months[m]}));
+  const byClient = {}, byType = {};
+  for (const r of rows) { byClient[r.client] = (byClient[r.client] || 0) + r.fi + r.isim; if (r.tot) byType[r.type] = (byType[r.type] || 0) + r.tot; }
+  // Recency over the last 90 days
+  const d90 = new Date(); d90.setDate(d90.getDate() - 90);
+  const from90 = d90.toISOString().slice(0, 10), last = all.filter(r => r.date >= from90);
+  const ld = last.reduce((a, r) => a + r.ld, 0), ln = last.reduce((a, r) => a + r.ln, 0);
+  const lastFlight = [...all].reverse().find(r => r.tot);
+  return head + `
+  <div class="seg" style="grid-template-columns:repeat(3,1fr);margin:6px 0" role="radiogroup" aria-label="Période">
+    ${[['12m', '12 mois'], ['year', 'Année'], ['all', 'Tout']].map(([v, l]) => `<label><input type="radio" name="statp" value="${v}"${ui.statPeriod === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}
+  </div>
+  <p class="muted" style="margin:6px 0">${esc(R.label)} · ${rows.length} lignes · ${all.length} au total</p>
+  <div class="card"><div class="sub" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+    ${tiles.map(([l, v]) => `<div><span class="muted">${l}</span><br><b style="font-size:24px">${hhmm(v)}</b></div>`).join('')}
+  </div>
+  <p class="muted" style="margin:10px 0 0">Atterrissages : ${rows.reduce((a, r) => a + r.ld, 0)} de jour, ${rows.reduce((a, r) => a + r.ln, 0)} de nuit. Simulateur : formation reçue et donnée.</p></div>
+  <div class="card"><h3>Heures d’instruction par mois</h3>${bars(mRows, hhmm) || '<p class="muted">Aucune.</p>'}</div>
+  <div class="card"><h3>Instruction par client</h3>${bars(Object.entries(byClient).filter(e => e[1]).sort((a, b) => b[1] - a[1]).map(([l, v]) => ({l, v})), hhmm)}</div>
+  <div class="card"><h3>Temps de vol par type</h3>${bars(Object.entries(byType).sort((a, b) => b[1] - a[1]).map(([l, v]) => ({l, v})), hhmm)}</div>
+  <div class="card"><h3>Récence (90 derniers jours)</h3>
+    <p style="margin:4px 0">${ld + ln} atterrissages, dont ${ln} de nuit${ld + ln >= 3 ? '' : ' <span class="warn">(moins de 3)</span>'}.</p>
+    <p class="muted" style="margin:0">Dernier vol : ${lastFlight ? `${esc(fmtDate(lastFlight.date))} sur ${esc(lastFlight.reg)} (${esc(lastFlight.type)})` : '—'}. Pour transporter des passagers, il faut 3 décollages et atterrissages dans les 90 jours (FCL.060).</p>
+  </div>`;
+}
 
 // ---------- Settings ----------
 function clientSummary(c) {
@@ -1335,7 +1610,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v20</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v22</p>`;
 }
 
 
@@ -1350,6 +1625,7 @@ function render() {
   const v = current();
   $('#app').innerHTML = VIEWS[v]();
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  updateToolsBadge();
   flightPreview();
   if (v === 'tools' && ui.tool === 'heures') calcRefresh();
   const fs = ui.fcSite;
@@ -1357,6 +1633,10 @@ function render() {
   if (v === 'meteo' && S.wx.sortGeo && !geo.busy && (!myPos || Date.now() - myPos.t > 600000)) locate(true);
   // Refresh weather when opening the page with data older than 10 minutes
   if (v === 'meteo' && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 600000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) fetchWx();
+}
+function updateToolsBadge() {
+  const a = document.querySelector('#tabs a[data-v=tools]');
+  if (a) a.classList.toggle('badge', dlUrgent());
 }
 function go(v) { if (current() === v) render(); else location.hash = v; window.scrollTo(0, 0); }
 
@@ -1389,6 +1669,24 @@ const ACT = {
     if (!confirm(`Supprimer ${c.name} ?`)) return; S.clients.splice(i, 1); save(); render();
   },
   wxRefresh() { fetchWx(); },
+  wbNew() { const p = wbNewProfile(); S.wb.profiles.push(p); S.wb.sel = p.id; ui.open.add('wb-data'); save(); render(); },
+  wbDel() {
+    const p = wbProfile(); if (!p || !confirm(`Supprimer ${p.reg || 'cet avion'} ?`)) return;
+    S.wb.profiles = S.wb.profiles.filter(x => x.id !== p.id); delete S.wb.load[p.id]; S.wb.sel = (S.wb.profiles[0] || {}).id; save(); render();
+  },
+  wbJson() {
+    try {
+      const p = wbProfile(), j = JSON.parse($('#wb_json').value);
+      if (!Array.isArray(j.stations) || !Array.isArray(j.envelope) || !j.fuel || !j.empty || !j.mtow) throw new Error();
+      Object.assign(p, j, {id: p.id}); save(); render(); toast('Profil mis à jour');
+    } catch (e) { toast('JSON invalide : stations, envelope, fuel, empty et mtow sont requis'); }
+  },
+  dlAdd() { S.deadlines.push({id: uid(), name: 'Nouvelle échéance', date: '', note: ''}); save(); render(); },
+  dlDel(id) { const d = S.deadlines.find(x => x.id === id); if (!d || !confirm(`Supprimer « ${d.name} » ?`)) return; S.deadlines = S.deadlines.filter(x => x.id !== id); save(); render(); },
+  dlIcs() {
+    if (!S.deadlines.some(d => d.date)) { toast('Renseigne au moins une date'); return; }
+    download('echeances-fi-tools.ics', deadlinesIcs(), 'text/calendar;charset=utf-8');
+  },
   redOn() { redOn(); },
   redOff() { redOff(); },
   pickMonth(ym) { ui.month = ym; render(); window.scrollTo(0, 0); },
@@ -1463,6 +1761,14 @@ document.addEventListener('submit', e => {
 });
 
 document.addEventListener('input', e => {
+  if (e.target.dataset.wb || e.target.dataset.wbf) {
+    const p = wbProfile(), L = wbLoad(p), v = e.target.value.replace(',', '.');
+    if (e.target.dataset.wb) L.st[e.target.dataset.wb] = v; else L[e.target.dataset.wbf] = v;
+    save();
+    const r = wbCompute(p), noEmpty = !p.empty.w || !p.empty.arm;
+    $('#wbRes').innerHTML = wbResult(p, r, !r.issues.length && !noEmpty, noEmpty, x => p.mass === 'lb' ? x / KG_LB : x);
+    return;
+  }
   if (e.target.id === 'rl_level' || e.target.id === 'rl_full') {
     S.redLevel = +e.target.value; save();
     if (red.el) { red.el.style.background = redColor(S.redLevel); redShowControls(); }
@@ -1499,7 +1805,7 @@ document.addEventListener('change', e => {
     save(); toast('Enregistré');
   }
   if (t.id === 'flFile' && t.files[0]) {
-    t.files[0].text().then(txt => { ui.imp = flImport(txt); render(); window.scrollTo(0, 0); })
+    t.files[0].text().then(txt => { ui.imp = flImport(txt); storeLogbook(txt); render(); window.scrollTo(0, 0); })
       .catch(() => toast('Fichier non reconnu : exporte le logbook Flightlogger en CSV'));
   }
   if (t.id === 'impMonth') { ui.imp.month = t.value; render(); }
@@ -1516,6 +1822,39 @@ document.addEventListener('change', e => {
   if (t.dataset.sc != null) {
     const i = +t.dataset.sc; if (t.checked) ui.soloChk.add(i); else ui.soloChk.delete(i);
     const sm = t.closest('details').querySelector('summary'); sm.textContent = `Checklist avant le lâcher (${ui.soloChk.size}/${SOLO_CHECKS.length})`;
+  }
+  if (t.id === 'dlFile' && t.files[0]) {
+    t.files[0].text().then(txt => {
+      const list = JSON.parse(txt).deadlines;
+      if (!Array.isArray(list)) throw new Error();
+      let up = 0, add = 0;
+      for (const x of list) {
+        if (!x.name || !/^\d{4}-\d{2}-\d{2}$/.test(x.date || '')) continue;
+        const d = S.deadlines.find(y => y.name.toLowerCase() === x.name.toLowerCase());
+        if (d) { d.date = x.date; if (x.note) d.note = x.note; up++; }
+        else { S.deadlines.push({id: uid(), name: x.name, date: x.date, note: x.note || ''}); add++; }
+      }
+      save(); render(); toast(`${up} mise${up > 1 ? 's' : ''} à jour, ${add} ajoutée${add > 1 ? 's' : ''}`);
+    }).catch(() => toast('Fichier d’échéances invalide'));
+  }
+  if (t.id === 'flLog' && t.files[0]) {
+    t.files[0].text().then(txt => { const n = storeLogbook(txt); render(); toast(n ? `${n} ligne${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''}` : 'Logbook déjà à jour'); })
+      .catch(() => toast('Fichier non reconnu'));
+  }
+  if (t.name === 'statp') { ui.statPeriod = t.value; render(); }
+  if (t.id === 'wb_sel') { S.wb.sel = t.value; save(); render(); }
+  if (t.id === 'wb_kg') { S.wb.inKg = t.checked; save(); render(); }
+  if (t.id === 'wb_l') { S.wb.inL = t.checked; save(); render(); }
+  if (t.dataset.wbp) {
+    const p = wbProfile(), k = t.dataset.wbp;
+    if (k === 'reg') p.reg = t.value.trim().toUpperCase();
+    else if (k === 'verified') p.verified = t.checked;
+    else { const n = parseFloat(t.value.replace(',', '.')); const [a, b] = k.split('.'); p[a][b] = isNaN(n) ? 0 : n; }
+    save(); render();
+  }
+  if (t.dataset.dl) {
+    const d = S.deadlines.find(x => x.id === t.dataset.dl);
+    if (d) { d[t.dataset.k] = t.value.trim(); save(); if (t.dataset.k === 'date') { render(); updateToolsBadge(); } }
   }
   if (t.name === 'fcsite') { ui.fcSite = t.value; try { localStorage.setItem('kitfi.fcsite', t.value); } catch (e) {} render(); }
   if (t.name === 'tool') { ui.tool = t.value; render(); }
