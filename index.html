@@ -40,7 +40,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 <body>
 
 <style>
-nav.tabs{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100vw;overflow:hidden;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100vw;overflow:hidden;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:60px;min-width:0;padding:0 2px;color:var(--mute);text-decoration:none;font-size:12px;line-height:1.2;font-weight:600}
 nav.tabs a span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav.tabs a[hidden]{display:none}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc)}
@@ -63,6 +63,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a svg{width:22px;height:22px;flex:none}
   <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Facturation</span></a>
   <a href="#debriefs" data-v="debriefs" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Débriefs</span></a>
   <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg><span>Météo</span></a>
+  <a href="#astonfly" data-v="astonfly"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18"/><path d="M4 15l14-6 2 2-12 6-4-2z"/><path d="M9 11l-3-4h2l5 3"/></svg><span>Astonfly</span></a>
   <a href="#heures" data-v="heures"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><span>Heures</span></a>
   <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Réglages</span></a>
 </nav>
@@ -78,7 +79,7 @@ table.sum{width:100%;border-collapse:collapse;font-size:15px}table.sum td{paddin
 .warn{color:var(--warn);font-size:14px;font-weight:600}
 .comp{border-top:1px solid var(--line);padding:10px 0}.comp:first-of-type{border-top:0}
 .comp b{font-size:15px}.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0}
-.seg label{margin:0}.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{margin:0;position:relative;overflow:hidden}.seg input{position:absolute;left:0;top:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
 .seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:8px;font-weight:700;color:var(--ink);cursor:pointer}
 .seg input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .seg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:1px}
@@ -109,9 +110,12 @@ ul.fx{margin:6px 0 0;padding-left:18px;font-size:14px}ul.fx li{margin:2px 0}
 .sub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:6px}
 .sub div{font-variant-numeric:tabular-nums}.sub b{font-size:22px}
 .ctot{font-size:clamp(40px,12vw,60px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.hrs{display:grid;gap:3px;margin:12px 0 2px}.hrs div{text-align:center;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.hrs i{display:block;height:34px;border-radius:4px;margin-bottom:3px}.hrs .g{background:#1f8a4c}.hrs .a{background:#e0a100}.hrs .r{background:#c62828}.hrs .n{background:var(--line)}
 .chip button{min-height:32px;padding:2px 10px;border:0;background:none;color:var(--mute)}
 </style>
 
+<script src="forecast.js"></script>
 <script>
 {
 // ---------- Constants ----------
@@ -186,7 +190,7 @@ function defaults() {
       {id: 'astonfly', name: 'Astonfly', ...ASTONFLY_TIERS, rate: 0, briefH: 0, briefPct: 0, vat: 20, template: 'standard'},
       {id: 'capaero', name: 'Cap Aéro', mode: 'hourly', rate: 0, briefH: 0, briefPct: 0, vat: 20, template: 'standard'}
     ],
-    flights: [], debriefs: [], calc: [{a: '', t: '', l: '', b: ''}],
+    flights: [], debriefs: [], ast: {from: 8, to: 18, topic: ''}, calc: [{a: '', t: '', l: '', b: ''}],
     wx: {stations: ['LFPN', 'LFPV', 'LFPO', 'GCXO', 'GCTS'], key: '', min: {vis: 5000, ceil: 1500, gust: 25}, origin: 'LFPN', speed: 100},
     checklist: ['Débrief saisi dans Flightlogger', 'Heures reportées au carnet de vol',
       'État de l’avion et remarques transmis', 'Prochain objectif fixé avec l’élève']
@@ -197,6 +201,7 @@ function migrate(s) {
   if (!s.wx) s.wx = {stations: ['LFPN', 'LFPV', 'LFPO', 'GCXO', 'GCTS'], key: ''};
   if (!s.wx.min) s.wx.min = {vis: 5000, ceil: 1500, gust: 25};
   if (!Array.isArray(s.calc) || !s.calc.length) s.calc = [{a: '', t: '', l: '', b: ''}];
+  if (!s.ast) s.ast = {from: 8, to: 18, topic: ''};
   if (!s.wx.origin) s.wx.origin = 'LFPN';
   if (!s.wx.speed) s.wx.speed = 100;
   for (const c of s.clients) {
@@ -427,8 +432,7 @@ function flImport(text) {
     if (c.date === p.date && c.student && c.student === p.student && c.dep && c.dep === p.arr && p.dep !== p.arr) c.returnLeg = true;
   }
   out.reverse();
-  const months = new Set(out.map(r => r.date.slice(0, 7)));
-  return {rows: out, month: months.has(ui.month) ? ui.month : (out[0] ? out[0].date.slice(0, 7) : 'all')};
+  return {rows: out, month: 'all'};
 }
 
 const impVisible = () => ui.imp.rows.map((r, i) => [r, i]).filter(([r]) => ui.imp.month === 'all' || r.date.startsWith(ui.imp.month));
@@ -437,7 +441,7 @@ function impCountLabel() { const n = impVisible().filter(([r]) => r.sel).length;
 function viewImport() {
   const im = ui.imp, months = [...new Set(im.rows.map(r => r.date.slice(0, 7)))].sort().reverse();
   return `<div class="top"><h2>Import Flightlogger</h2><button data-act="impCancel">Annuler</button></div>
-  <p class="muted">${im.rows.length} lignes lues. Cochés par défaut : les vols où tu étais instructeur, hors locations, vols internes, contrôles et vols déjà importés. Vérifie le client et les vols retour avant d’importer.</p>
+  <p class="muted">${im.rows.length} lignes lues, ${im.rows.filter(r => r.dup).length} déjà présentes (ignorées). Cochés par défaut : tous les vols où tu étais instructeur, hors locations, vols internes et contrôles. Le filtre par mois sert seulement à vérifier. Vérifie le client et les vols retour avant d’importer.</p>
   <label for="impMonth">Mois</label><select id="impMonth"><option value="all">Tous les mois</option>${months.map(m => `<option value="${m}"${m === im.month ? ' selected' : ''}>${esc(monthLabel(m))}</option>`).join('')}</select>
   <div class="bar"><button class="pri" data-act="impDo" id="impBtn">${impCountLabel()}</button><button data-act="impAll">Tout cocher / décocher</button></div>
   ${impVisible().map(([r, i]) => `<div class="card imp${r.sel ? '' : ' off'}">
@@ -1020,6 +1024,78 @@ function calcNext(el) {
   again[again.length - 4].focus();
 }
 
+// ---------- Astonfly: VFR outlook from LFPN (Open-Meteo models) ----------
+const OUTKEY = 'kitfi.outlook';
+let outlookCache = null;
+try { outlookCache = JSON.parse(localStorage.getItem(OUTKEY)); } catch (e) {}
+const ol = {busy: false, error: '', day: 1};
+const parisDate = ms => new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Paris'}).format(new Date(ms));
+const dayLabel = iso => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'});
+const olKey = () => `${parisDate(Date.now() + ol.day * 864e5)}|${S.ast.from}|${S.ast.to}|${S.wx.min.vis}|${S.wx.min.ceil}|${S.wx.min.gust}`;
+
+async function loadOutlook() {
+  if (ol.busy || !window.FIT_FORECAST) return;
+  ol.busy = true; ol.error = ''; render();
+  const key = olKey(), date = key.split('|')[0];
+  try {
+    const r = await FIT_FORECAST.outlook({lat: 48.7519, lon: 2.1061, date, from: S.ast.from, to: S.ast.to, min: S.wx.min, fetchFn: u => fetch(u)});
+    outlookCache = {t: Date.now(), key, date, r};
+    try { localStorage.setItem(OUTKEY, JSON.stringify(outlookCache)); } catch (e) {}
+  } catch (e) {
+    ol.error = e.message === 'Failed to fetch' ? 'Pas de réseau : affichage de la dernière prévision.' : e.message;
+  }
+  ol.busy = false;
+  if (current() === 'astonfly') render();
+}
+
+// [8, 9, 10, 14] → "8h–11h, 14h–15h"
+function hourRanges(list) {
+  const out = [];
+  for (const h of list.sort((a, b) => a - b)) { const l = out[out.length - 1]; if (l && l[1] === h) l[1] = h + 1; else out.push([h, h + 1]); }
+  return out.map(([a, b]) => `${a}h–${b}h`).join(', ');
+}
+
+function viewAstonfly() {
+  const c = outlookCache && outlookCache.key === olKey() ? outlookCache : null;
+  const r = c && c.r;
+  let body = '';
+  if (r) {
+    const p = r.p, v = FIT_FORECAST.verdict(p), cls = p == null ? 'v-na' : p >= 70 ? 'v-ok' : p >= 40 ? 'v-mid' : 'v-ko';
+    const byReason = {};
+    for (const h of r.hours) for (const k of Object.keys(h.issues)) (byReason[k] = byReason[k] || []).push(h.h);
+    body = `<div class="top"><span class="verdict ${cls}">${v}</span><span class="pct" style="font-size:clamp(40px,12vw,60px)">${p == null ? '—' : p + ' %'}</span></div>
+      <div class="hrs" style="grid-template-columns:repeat(${r.hours.length},minmax(0,1fr))">${r.hours.map(h => `<div title="${h.p == null ? 'pas de données' : Math.round(h.p * 100) + ' % des modèles en VFR'}"><i class="${h.p == null ? 'n' : h.p >= 0.75 ? 'g' : h.p >= 0.5 ? 'a' : 'r'}"></i>${h.h}</div>`).join('')}</div>
+      <p style="margin:10px 0 0"><b>${r.best ? `Meilleur créneau : ${r.best.a}h–${r.best.b}h` : 'Aucun créneau où les modèles s’accordent sur du VFR'}</b></p>
+      ${Object.keys(byReason).length ? `<ul class="fx">${Object.entries(byReason).map(([k, hs]) => `<li>${esc(k[0].toUpperCase() + k.slice(1))} : ${esc(hourRanges(hs))}</li>`).join('')}</ul>` : '<p class="muted" style="margin:6px 0 0">Aucun élément sous les minima sur la plage.</p>'}
+      <p class="muted" style="margin:10px 0 0">Vert : au moins 75 % des modèles en VFR. Modèles utilisés : ${r.models.length}/4 · calcul ${esc(ago(c.t))}.</p>`;
+  } else body = `<p class="muted">${ol.busy ? 'Calcul en cours…' : 'Pas encore de prévision pour ce jour.'}</p>`;
+  return `<div class="top"><h2>Probabilité vols Astonfly</h2><button class="pri" data-act="olRefresh"${ol.busy ? ' disabled' : ''}>${ol.busy ? 'Calcul…' : 'Actualiser'}</button></div>
+  <div class="seg" style="grid-template-columns:repeat(3,1fr);margin:6px 0 12px" role="radiogroup" aria-label="Jour">
+    ${['Aujourd’hui', 'Demain', 'Après-demain'].map((l, i) => `<label><input type="radio" name="olday" value="${i}"${i === ol.day ? ' checked' : ''}><span>${l}</span></label>`).join('')}
+  </div>
+  ${ol.error ? `<p class="warn">${esc(ol.error)}</p>` : ''}
+  <div class="card">
+    <h3>LFPN Toussus-le-Noble</h3>
+    <p class="muted" style="margin:2px 0 8px">${esc(dayLabel(parisDate(Date.now() + ol.day * 864e5)))} · ${S.ast.from}h–${S.ast.to}h (heure de Paris)</p>
+    ${body}
+    <details style="margin-top:10px"><summary class="muted" style="cursor:pointer;min-height:32px">Plage horaire et minima</summary>
+      <div class="mins">
+        <div><label for="a_from">De (h)</label><input id="a_from" data-af="from" inputmode="numeric" value="${S.ast.from}"></div>
+        <div><label for="a_to">À (h)</label><input id="a_to" data-af="to" inputmode="numeric" value="${S.ast.to}"></div>
+      </div>
+      <p class="muted">Minima repris de l’onglet Météo : visi ≥ ${dec(S.wx.min.vis)} m, plafond ≥ ${dec(S.wx.min.ceil)} ft, vent ≤ ${dec(S.wx.min.gust)} kt.</p>
+    </details>
+    <p class="muted" style="margin:10px 0 0">Prévision des modèles Météo-France, ICON, ECMWF et GFS via Open-Meteo. Le plafond est estimé à partir de la couverture nuageuse basse et de l’écart température / point de rosée. Indicatif : confirme avec le TAF et le briefing officiel.</p>
+  </div>
+  <div class="card">
+    <h3>Notification chaque matin</h3>
+    <p class="muted">Avant 8 h, une tâche GitHub calcule la prévision du lendemain et t’envoie une notification via l’app ntfy si elle est favorable (≥ 70 %).</p>
+    <label for="a_topic">Sujet ntfy (le même que le secret NTFY_TOPIC sur GitHub)</label>
+    <input id="a_topic" value="${esc(S.ast.topic)}" autocomplete="off" spellcheck="false">
+    <div class="bar"><button data-act="olTest">Envoyer une notification de test</button></div>
+  </div>`;
+}
+
 function viewSettings() {
   return `<div class="top"><h2>Réglages</h2></div>
   <div class="card"><h3>Clients et règles de facturation</h3>
@@ -1059,11 +1135,11 @@ function viewSettings() {
       <label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       <button class="danger" data-act="reset">Tout effacer</button></div>
   </div>
-  <p class="muted">Flight Instructor tools · v11</p>`;
+  <p class="muted">Flight Instructor tools · v12</p>`;
 }
 
 // ---------- Router ----------
-const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, meteo: viewWeather, heures: viewCalc, reglages: viewSettings};
+const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, meteo: viewWeather, astonfly: viewAstonfly, heures: viewCalc, reglages: viewSettings};
 const HIDDEN_VIEWS = ['vols', 'debriefs']; // hidden for now, kept for later
 function current() { const h = location.hash.slice(1); return VIEWS[h] && !HIDDEN_VIEWS.includes(h) ? h : 'factu'; }
 function render() {
@@ -1072,6 +1148,7 @@ function render() {
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   flightPreview();
   if (v === 'heures') calcRefresh();
+  if (v === 'astonfly' && !ol.busy && !ol.error && (!outlookCache || outlookCache.key !== olKey() || Date.now() - outlookCache.t > 3600000)) loadOutlook();
   if (v === 'meteo' && S.wx.sortGeo && !geo.busy && (!myPos || Date.now() - myPos.t > 600000)) locate(true);
   // Refresh weather when opening the page with data older than 10 minutes
   if (v === 'meteo' && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 600000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) fetchWx();
@@ -1107,6 +1184,15 @@ const ACT = {
     if (!confirm(`Supprimer ${c.name} ?`)) return; S.clients.splice(i, 1); save(); render();
   },
   wxRefresh() { fetchWx(); },
+  olRefresh() { ol.error = ''; loadOutlook(); },
+  async olTest() {
+    if (!S.ast.topic) { toast('Renseigne d’abord le sujet ntfy'); return; }
+    try {
+      const r = await fetch('https://ntfy.sh/', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({topic: S.ast.topic, title: 'Flight Instructor tools', message: 'Notification de test : tout fonctionne.', tags: ['airplane']})});
+      toast(r.ok ? 'Notification envoyée' : 'Erreur ntfy ' + r.status);
+    } catch (e) { toast('Envoi impossible : pas de réseau ?'); }
+  },
   wxGeo() { locate(false); },
   wxManual() { S.wx.sortGeo = false; save(); render(); },
   calcAdd() { S.calc.push({a: '', t: '', l: '', b: ''}); save(); render(); const l = document.querySelectorAll('[data-ci2]'); l[l.length - 4].focus(); },
@@ -1210,6 +1296,9 @@ document.addEventListener('change', e => {
     const v = parseClock(t.value);
     if (v != null) { t.value = clock(v); S.calc[+t.dataset.ci2][t.dataset.k] = t.value; save(); calcRefresh(); }
   }
+  if (t.name === 'olday') { ol.day = +t.value; ol.error = ''; render(); }
+  if (t.dataset.af) { const n = parseInt(t.value, 10); if (n >= 0 && n <= 24) { S.ast[t.dataset.af] = n; if (S.ast.to <= S.ast.from) S.ast.to = Math.min(24, S.ast.from + 1); save(); ol.error = ''; render(); } }
+  if (t.id === 'a_topic') { S.ast.topic = t.value.trim(); save(); toast('Sujet enregistré'); }
   if (t.name === 'origin') { S.wx.origin = t.value; save(); render(); }
   if (t.id === 'm_speed') { const n = parseInt(t.value, 10); if (n >= 40) { S.wx.speed = n; save(); render(); } }
   if (t.dataset.mf) { const n = parseInt(t.value, 10); if (n >= 0) { S.wx.min[t.dataset.mf] = n; save(); render(); } }
