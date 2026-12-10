@@ -38,8 +38,8 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 <body>
 
 <style>
-nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;color:var(--mute);text-decoration:none;font-size:13px;font-weight:600}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:600}
 nav.tabs a svg{width:22px;height:22px}nav.tabs a.on{color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
@@ -47,9 +47,10 @@ nav.tabs a svg{width:22px;height:22px}nav.tabs a.on{color:var(--acc)}
 <main id="app"><p class="muted">Chargement…</p></main>
 <nav class="tabs" id="tabs">
   <a href="#vols" data-v="vols"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-20-6 4 6-4 6z"/></svg>Vols</a>
-  <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Facturation</a>
+  <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Factu</a>
   <a href="#debriefs" data-v="debriefs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Débriefs</a>
   <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg>Météo</a>
+  <a href="#heures" data-v="heures"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Heures</a>
   <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Réglages</a>
 </nav>
 <div class="toast" id="toast"></div>
@@ -85,6 +86,12 @@ pre.out{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace
 .tlx{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
 ul.fx{margin:6px 0 0;padding-left:18px;font-size:14px}ul.fx li{margin:2px 0}
 .mins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.imp{padding:10px 12px;margin:8px 0}.imp.off{opacity:.6}.imp .row{margin-top:4px}
+.crow{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 64px 44px;gap:8px;align-items:center;margin:6px 0}
+.crow input{text-align:center;font-variant-numeric:tabular-nums}.crow .d{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.crow .n{color:var(--mute);font-size:13px;text-align:right}.crow button{padding:0;min-width:44px;color:var(--mute)}
+.chead{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 64px 44px;gap:8px;font-size:13px;color:var(--mute)}
+.ctot{font-size:clamp(40px,12vw,60px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .chip button{min-height:32px;padding:2px 10px;border:0;background:none;color:var(--mute)}
 </style>
 
@@ -162,8 +169,8 @@ function defaults() {
       {id: 'astonfly', name: 'Astonfly', ...ASTONFLY_TIERS, rate: 0, briefH: 0, briefPct: 0, vat: 20, template: 'standard'},
       {id: 'capaero', name: 'Cap Aéro', mode: 'hourly', rate: 0, briefH: 0, briefPct: 0, vat: 20, template: 'standard'}
     ],
-    flights: [], debriefs: [],
-    wx: {stations: ['LFPN', 'LFPV', 'LFPO', 'GCXO', 'GCTS'], key: '', min: {vis: 5000, ceil: 1500, gust: 25}},
+    flights: [], debriefs: [], calc: [{a: '', b: ''}, {a: '', b: ''}, {a: '', b: ''}],
+    wx: {stations: ['LFPN', 'LFPV', 'LFPO', 'GCXO', 'GCTS'], key: '', min: {vis: 5000, ceil: 1500, gust: 25}, origin: 'LFPN', speed: 100},
     checklist: ['Débrief saisi dans Flightlogger', 'Heures reportées au carnet de vol',
       'État de l’avion et remarques transmis', 'Prochain objectif fixé avec l’élève']
   };
@@ -172,9 +179,16 @@ function defaults() {
 function migrate(s) {
   if (!s.wx) s.wx = {stations: ['LFPN', 'LFPV', 'LFPO', 'GCXO', 'GCTS'], key: ''};
   if (!s.wx.min) s.wx.min = {vis: 5000, ceil: 1500, gust: 25};
+  if (!Array.isArray(s.calc) || !s.calc.length) s.calc = [{a: '', b: ''}, {a: '', b: ''}, {a: '', b: ''}];
+  if (!s.wx.origin) s.wx.origin = 'LFPN';
+  if (!s.wx.speed) s.wx.speed = 100;
   for (const c of s.clients) {
     if (!c.mode) c.mode = 'hourly';
     if (c.id === 'astonfly' && !c.tiers && !c.rate) Object.assign(c, ASTONFLY_TIERS, {vat: 20});
+  }
+  for (const f of s.flights || []) {
+    const c = s.clients.find(x => x.id === f.clientId);
+    if (!f.tier && c && c.mode === 'tiers') { const m = String(f.note || '').toUpperCase().match(/TNFATP\d+-([A-Z])/); if (m && (c.tiers || []).some(t => t.name === m[1])) f.tier = m[1]; }
   }
   return s;
 }
@@ -323,7 +337,104 @@ function csvFor(g) {
   return '﻿' + [head, ...rows].map(r => r.map(q).join(';')).join('\r\n');
 }
 
+// ---------- Flightlogger logbook CSV import ----------
+function parseCsv(text) {
+  const rows = [];
+  let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else if (c !== '\r') f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+const hmToMin = v => { const m = String(v || '').trim().match(/^(\d+):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : 0; };
+
+// Astonfly block = letter right after the course code, e.g. "TNFATP1-B3-14" → B
+function tierFor(clientId, text) {
+  const c = client(clientId);
+  if (!c || c.mode !== 'tiers') return null;
+  const m = String(text || '').toUpperCase().match(/TNFATP\d+-([A-Z])/);
+  return m && (c.tiers || []).some(t => t.name === m[1]) ? m[1] : null;
+}
+
+// Client guess: Canary Islands airfields or Spanish registrations → Canavia; French airfields or Astonfly course codes → Astonfly
+function guessClient(dep, arr, reg, text) {
+  const find = re => (S.clients.find(c => re.test(c.name)) || {}).id;
+  if (/^GC/.test(dep) || /^GC/.test(arr) || /^EC-/.test(reg) || /CANAVIA|ATPL INTEGRATED|UPRT ADVANCED|CPL MODULAR/.test(text)) return find(/canavia/i) || S.clients[0].id;
+  if (/^LF/.test(dep) || /^LF/.test(arr) || /^TNF/.test(text)) return find(/astonfly/i) || S.clients[0].id;
+  return S.clients[0].id;
+}
+
+function flImport(text) {
+  const rows = parseCsv(text.replace(/^﻿/, ''));
+  const head = (rows.shift() || []).map(h => h.trim());
+  if (!head.includes('remarks_and_endorsements') || !head.includes('registration')) throw new Error('format');
+  const known = new Set(S.flights.map(f => f.ext).filter(Boolean));
+  const out = [];
+  for (const raw of rows) {
+    const r = Object.fromEntries(head.map((h, i) => [h, (raw[i] || '').trim()]));
+    const [d, m, y] = r.date.split('.');
+    if (!y) continue;
+    const date = `${y}-${m}-${d}`;
+    const fiMin = hmToMin(r.flight_instructor), simMin = hmToMin(r.instructor_synthetic_training);
+    const sim = !hmToMin(r.total) && (simMin > 0 || hmToMin(r.synthetic_training) > 0);
+    const durMin = sim ? simMin || hmToMin(r.synthetic_training) : hmToMin(r.total);
+    if (!durMin) continue;
+    const parts = r.remarks_and_endorsements.split(' / ').map(x => x.trim()).filter(Boolean);
+    const course = parts[0] || '', lesson = parts.slice(1, -1).join(' / ');
+    const student = parts.length > 1 ? parts[parts.length - 1] : '';
+    const regM = r.registration.match(/[A-Z]{1,2}-[A-Z0-9]{3,5}/);
+    const reg = regM ? regM[0] : r.registration.replace(/\s+/g, '');
+    const dep = r.departure_airport_name, arr = r.arrival_airport_name;
+    const up = (course + ' ' + lesson).toUpperCase();
+    const instructing = fiMin > 0 || simMin > 0;
+    const excluded = /RENTAL|INTERNAL|PROFICIENCY CHECK/.test(up);
+    const type = sim ? 'FNPT' : /SPIC IR/.test(up) ? 'SPIC IR' : /UPRT|RECOVERY FROM/.test(up) ? 'UPRT' : /CPL/.test(up) ? 'CPL'
+      : (hmToMin(r.night) > 0 || /-FIN-/.test(up)) ? 'Nuit' : 'VFR';
+    const ext = `fl:${date}:${r.off_block}:${reg}`;
+    const dup = known.has(ext);
+    const clientId = guessClient(dep, arr, reg, up);
+    out.push({ext, date, off: r.off_block, dep, arr, clientId, tier: tierFor(clientId, up), student, reg, type, durMin,
+      returnLeg: false, note: lesson || course, dup, sel: instructing && !excluded && !dup,
+      why: dup ? 'Déjà importé' : !instructing ? 'Pas de temps instructeur (vol en formation ou en PIC)' : excluded ? `Exclu par défaut : ${course}` : ''});
+  }
+  // Return leg: same day, same student, departs from where the previous non-local leg landed
+  out.sort((a, b) => (a.date + a.off).localeCompare(b.date + b.off));
+  for (let i = 1; i < out.length; i++) {
+    const p = out[i - 1], c = out[i];
+    if (c.date === p.date && c.student && c.student === p.student && c.dep && c.dep === p.arr && p.dep !== p.arr) c.returnLeg = true;
+  }
+  out.reverse();
+  const months = new Set(out.map(r => r.date.slice(0, 7)));
+  return {rows: out, month: months.has(ui.month) ? ui.month : (out[0] ? out[0].date.slice(0, 7) : 'all')};
+}
+
+const impVisible = () => ui.imp.rows.map((r, i) => [r, i]).filter(([r]) => ui.imp.month === 'all' || r.date.startsWith(ui.imp.month));
+function impCountLabel() { const n = impVisible().filter(([r]) => r.sel).length; return `Importer ${n} vol${n > 1 ? 's' : ''}`; }
+
+function viewImport() {
+  const im = ui.imp, months = [...new Set(im.rows.map(r => r.date.slice(0, 7)))].sort().reverse();
+  return `<div class="top"><h2>Import Flightlogger</h2><button data-act="impCancel">Annuler</button></div>
+  <p class="muted">${im.rows.length} lignes lues. Cochés par défaut : les vols où tu étais instructeur, hors locations, vols internes, contrôles et vols déjà importés. Vérifie le client et les vols retour avant d’importer.</p>
+  <label for="impMonth">Mois</label><select id="impMonth"><option value="all">Tous les mois</option>${months.map(m => `<option value="${m}"${m === im.month ? ' selected' : ''}>${esc(monthLabel(m))}</option>`).join('')}</select>
+  <div class="bar"><button class="pri" data-act="impDo" id="impBtn">${impCountLabel()}</button><button data-act="impAll">Tout cocher / décocher</button></div>
+  ${impVisible().map(([r, i]) => `<div class="card imp${r.sel ? '' : ' off'}">
+    <label class="chk" style="margin:0"><input type="checkbox" data-ri="${i}" data-k="sel"${r.sel ? ' checked' : ''}${r.dup ? ' disabled' : ''}> <span><b>${esc(fmtDate(r.date))} ${esc(r.off)}</b> · ${hm(r.durMin)} · <span class="pill">${esc(r.type)}</span></span></label>
+    <div class="muted">${esc([r.student, r.reg, r.dep && r.arr ? r.dep + ' → ' + r.arr : '', r.note].filter(Boolean).join(' · '))}${tierFor(r.clientId, r.note) ? ` · <b>Bloc ${tierFor(r.clientId, r.note)}</b>` : ''}</div>
+    ${r.why ? `<div class="warn">${esc(r.why)}</div>` : ''}
+    <div class="row" style="align-items:center">
+      <select data-ri="${i}" data-k="clientId" aria-label="Client">${S.clients.map(c => `<option value="${esc(c.id)}"${c.id === r.clientId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+      <label class="chk" style="margin:0"><input type="checkbox" data-ri="${i}" data-k="returnLeg"${r.returnLeg ? ' checked' : ''}> Vol retour</label>
+    </div></div>`).join('') || '<div class="card muted">Aucun vol ce mois-ci.</div>'}`;
+}
+
 function viewBilling() {
+  if (ui.imp) return viewImport();
   const groups = monthData(ui.month);
   const total = groups.reduce((s, g) => s + g.t.ht, 0);
   const cards = groups.map((g, i) => `<div class="card">
@@ -342,7 +453,7 @@ function viewBilling() {
       </table>
       <div class="bar"><button class="pri" data-act="copyIndy" data-i="${i}">Copier pour Indy</button><button data-act="csv" data-i="${i}">Exporter CSV</button></div>
     </div>`).join('');
-  return `<div class="top"><h2>Facturation</h2></div>
+  return `<div class="top"><h2>Facturation</h2><label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer Flightlogger<input type="file" id="flFile" accept=".csv,text/csv" hidden></label></div>
     <label for="b_month">Mois</label><input id="b_month" type="month" value="${esc(ui.month)}">
     ${groups.length ? `<p class="muted">Total du mois : <b>${eur(total)} HT</b></p>${cards}` : '<div class="card muted">Aucun vol ce mois-ci.</div>'}`;
 }
@@ -485,16 +596,18 @@ async function fetchWx() {
       throw new Error(st === 401 || st === 403 ? 'Clé CheckWX refusée' : 'Erreur CheckWX ' + st);
     }
     const [jm, jt] = await Promise.all([rm.json(), rt.json()]);
-    const metar = {}, taf = {};
+    const metar = {}, taf = {}, coords = {...(wxCache.coords || {})};
     for (const d of jm.data || []) {
       if (typeof d === 'string') { metar[d.split(' ').find(w => /^[A-Z]{4}$/.test(w) && w !== 'METAR' && w !== 'SPECI')] = {raw: d}; continue; }
       metar[d.icao] = {raw: d.raw_text, cat: d.flight_category || '', obs: d.observed || '', name: (d.station || {}).name || ''};
+      const g = ((d.station || {}).geometry || {}).coordinates;
+      if (Array.isArray(g) && g.length >= 2) coords[d.icao] = [+g[1], +g[0]];
     }
     for (const d of jt.data || []) {
       if (typeof d === 'string') { const w = d.split(' ').filter(x => /^[A-Z]{4}$/.test(x) && !['TAF', 'AMD', 'COR'].includes(x)); if (w[0]) taf[w[0]] = d; continue; }
       taf[d.icao] = d.raw_text;
     }
-    wxCache = {t: Date.now(), metar, taf};
+    wxCache = {t: Date.now(), metar, taf, coords};
     try { localStorage.setItem(WXKEY, JSON.stringify(wxCache)); } catch (e) {}
   } catch (e) {
     wxState.error = e.message === 'Failed to fetch' ? 'Pas de réseau : affichage des dernières données reçues.' : e.message;
@@ -621,81 +734,116 @@ const hhmmZ = t => { const d = new Date(t); return pad(d.getUTCHours()) + pad(d.
 const groupLabel = g => (g.type === 'PROBTEMPO' ? `PROB${Math.round(g.p * 100)} TEMPO` : g.type === 'PROB' ? `PROB${Math.round(g.p * 100)}` : g.type) + ` ${hhmmZ(g.from)}–${hhmmZ(g.to)}`;
 const localHm = t => new Date(t).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
 
-// Heuristic: the current METAR weighs most at first and fades out over 90 minutes, the TAF takes over.
-// Without a valid TAF the forecast part counts as 50 % (unknown).
-function vfrEstimate(site, now) {
+// Fallback coordinates (lat, lon) for origins and nearby references; others come from CheckWX
+const AD_COORDS = {LFPN: [48.7519, 2.1061], LFPZ: [48.8114, 2.0747], LFPL: [48.8231, 2.6239], LFPV: [48.7742, 2.2014],
+  LFPO: [48.7233, 2.3794], LFPB: [48.9694, 2.4414], LFPG: [49.0097, 2.5478]};
+const coordsOf = id => (wxCache.coords || {})[id] || AD_COORDS[id] || null;
+function distNm(a, b) {
+  if (!a || !b) return null;
+  const r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
+  return 3440.065 * 2 * Math.asin(Math.sqrt(h));
+}
+const refsFor = id => (VFR_SITES.find(x => x.id === id) || {refs: [id]}).refs;
+
+// Weather model of one airfield (with fallback stations). pAt(t) = chance of conditions within minima at time t.
+// The current METAR weighs most at first and fades out over 90 minutes, the TAF takes over;
+// without a valid TAF the forecast part counts as 50 % (unknown).
+function stationModel(refs, now) {
   const min = S.wx.min;
-  const mSt = site.refs.find(id => wxCache.metar[id] && wxCache.metar[id].raw);
-  const tSt = site.refs.find(id => wxCache.taf[id]);
+  const mSt = refs.find(id => wxCache.metar[id] && wxCache.metar[id].raw);
+  const tSt = refs.find(id => wxCache.taf[id]);
+  const factors = new Set();
   let nowOk = null;
-  const factors = [];
   if (mSt) {
     const m = wxCache.metar[mSt], age = m.obs ? (now - Date.parse(m.obs)) / 60000 : 0;
     if (age <= 90) {
       const tk = m.raw.split(/\s+/), end = tk.findIndex(x => ['NOSIG', 'TEMPO', 'BECMG', 'RMK'].includes(x));
       const iss = vfrIssues(parseElems(end < 0 ? tk : tk.slice(0, end)), min);
       nowOk = !iss.length;
-      if (iss.length) factors.push(`Actuellement (${mSt}) : ${iss.join(', ')}`);
+      if (iss.length) factors.add(`${mSt} actuellement : ${iss.join(', ')}`);
     }
   }
   const taf = tSt ? parseTaf(wxCache.taf[tSt], now) : null;
-  if (nowOk == null && !taf) return {site, none: true};
-  const slots = [], seen = new Set();
-  let tafUsed = false;
-  for (let k = 0; k < 8; k++) {
-    const dt = k * 15 + 7.5, t = now + dt * 60000, sc = tafScenarios(taf, t);
-    let pt = 0.5;
-    if (sc) {
-      tafUsed = true; pt = pFromTaf(sc, min);
-      const pi = vfrIssues(sc.prev, min);
-      if (pi.length) seen.add(`Prévu (${tSt}) : ${pi.join(', ')}`);
-      for (const o of sc.over) { const iss = vfrIssues(o.s, min); if (iss.length) seen.add(`${groupLabel(o.g)} : ${iss.join(', ')}`); }
-    }
-    const a = nowOk == null ? 0 : Math.max(0, 1 - dt / 90);
-    slots.push(a * (nowOk ? 1 : 0) + (1 - a) * pt);
-  }
-  const p = Math.round(slots.reduce((s, x) => s + x, 0) / slots.length * 20) * 5;
-  return {site, mSt, tSt: tafUsed ? tSt : null, slots, p, nowOk, factors: [...factors, ...seen]};
+  const model = {mSt, tSt: null, factors, none: nowOk == null && !taf,
+    pAt(t) {
+      const dt = (t - now) / 60000, sc = tafScenarios(taf, t);
+      let pt = 0.5;
+      if (sc) {
+        model.tSt = tSt; pt = pFromTaf(sc, min);
+        const pi = vfrIssues(sc.prev, min);
+        if (pi.length) factors.add(`${tSt} prévu : ${pi.join(', ')}`);
+        for (const o of sc.over) { const iss = vfrIssues(o.s, min); if (iss.length) factors.add(`${tSt} ${groupLabel(o.g)} : ${iss.join(', ')}`); }
+      }
+      const a = nowOk == null ? 0 : Math.max(0, 1 - dt / 90);
+      return a * (nowOk ? 1 : 0) + (1 - a) * pt;
+    }};
+  return model;
+}
+
+const SLOT_DT = [0, 1, 2, 3, 4, 5, 6, 7].map(k => k * 15 + 7.5); // departure times over the next 2 h, in minutes
+const MAX_NM = 250;
+
+// Chance of a VFR flight from the chosen origin to destId, for departures over the next 2 hours:
+// origin at departure × destination at estimated arrival time.
+function routeEstimate(destId, now) {
+  const oId = S.wx.origin, om = stationModel(refsFor(oId), now);
+  const local = destId === oId;
+  const dm = local ? null : stationModel(refsFor(destId), now);
+  const dist = local ? 0 : distNm(coordsOf(oId), coordsOf(destId));
+  if (dist != null && dist > MAX_NM) return {far: true, dist};
+  if (om.none || (dm && dm.none)) return {none: true, which: om.none ? oId : destId};
+  const eta = local ? 0 : dist == null ? 60 : Math.round(dist / S.wx.speed * 60);
+  const slots = SLOT_DT.map(dt => { const t = now + dt * 60000; return om.pAt(t) * (dm ? dm.pAt(t + eta * 60000) : 1); });
+  const p = Math.round(slots.reduce((x, y) => x + y, 0) / slots.length * 20) * 5;
+  const src = [om, dm].filter(Boolean).map(m => [m.mSt && `METAR ${m.mSt}`, m.tSt && `TAF ${m.tSt}`].filter(Boolean).join(' + ')).join(' · ');
+  return {local, dist, eta, etaGuess: !local && dist == null, slots, p, src, factors: [...om.factors, ...(dm ? dm.factors : [])]};
+}
+
+function routeBlock(destId, now) {
+  const r = routeEstimate(destId, now), o = S.wx.origin;
+  const head = destId === o ? `Vol local ${o}` : `${o} → ${destId}`;
+  if (r.far) return `<h4>VFR ${esc(head)}</h4><p class="muted" style="margin:4px 0 0">Hors rayon (${Math.round(r.dist)} NM).</p>`;
+  if (r.none) return `<h4>VFR ${esc(head)}</h4><p class="muted" style="margin:4px 0 0">Pas de METAR ni de TAF exploitable pour ${esc(r.which)}.</p>`;
+  const v = r.p >= 80 ? ['v-ok', 'Favorable'] : r.p >= 50 ? ['v-mid', 'Incertain'] : ['v-ko', 'Défavorable'];
+  const leg = r.local ? '' : r.etaGuess ? ' · durée de vol supposée 1 h (position inconnue)' : ` · ${Math.round(r.dist)} NM, ${hm(r.eta)} à ${S.wx.speed} kt`;
+  return `<h4>VFR ${esc(head)} · départ dans les 2 h</h4>
+    <div class="top" style="margin:4px 0 0"><span><span class="verdict ${v[0]}">${v[1]}</span> <span class="muted">${esc(r.src + leg)}</span></span><span class="pct">${r.p} %</span></div>
+    <div class="tl" aria-hidden="true">${r.slots.map(x => `<i class="${x >= 0.8 ? 'g' : x >= 0.5 ? 'a' : 'r'}"></i>`).join('')}</div>
+    <div class="tlx"><span>Départ ${localHm(now)}</span><span>${localHm(now + 3600000)}</span><span>${localHm(now + 7200000)}</span></div>
+    ${r.factors.length ? `<ul class="fx">${r.factors.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '<p class="muted" style="margin:6px 0 0">Rien sous les minima au départ ni à l’arrivée.</p>'}`;
 }
 
 function viewVfr() {
-  const now = Date.now(), min = S.wx.min;
-  const rows = VFR_SITES.map(site => {
-    const r = vfrEstimate(site, now);
-    if (r.none) return `<div class="site"><div class="top"><h3>${site.id} <span class="muted" style="font-weight:400">${esc(site.name)}</span></h3><span class="verdict v-na">Pas de données</span></div></div>`;
-    const v = r.p >= 80 ? ['v-ok', 'Favorable'] : r.p >= 50 ? ['v-mid', 'Incertain'] : ['v-ko', 'Défavorable'];
-    const src = [r.mSt ? `METAR ${r.mSt}` : 'METAR indisponible', r.tSt ? `TAF ${r.tSt}` : 'TAF indisponible'].join(' · ');
-    const proxy = (r.mSt && r.mSt !== site.id) || (r.tSt && r.tSt !== site.id);
-    return `<div class="site">
-      <div class="top"><h3>${site.id} <span class="muted" style="font-weight:400">${esc(site.name)}</span></h3><span class="pct">${r.p} %</span></div>
-      <span class="verdict ${v[0]}">${v[1]}</span> <span class="muted">${esc(src)}${proxy ? ' (station voisine)' : ''}</span>
-      <div class="tl" aria-hidden="true">${r.slots.map(x => `<i class="${x >= 0.8 ? 'g' : x >= 0.5 ? 'a' : 'r'}"></i>`).join('')}</div>
-      <div class="tlx"><span>${localHm(now)}</span><span>+1 h</span><span>${localHm(now + 7200000)}</span></div>
-      ${r.factors.length ? `<ul class="fx">${r.factors.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '<p class="muted" style="margin:6px 0 0">Aucun élément sous les minima sur la période.</p>'}
-    </div>`;
-  }).join('');
-  const stale = wxCache.t && Date.now() - wxCache.t > 30 * 60000;
+  const min = S.wx.min, stale = wxCache.t && Date.now() - wxCache.t > 30 * 60000;
   return `<div class="card">
-    <div class="top"><h3>VFR · 2 prochaines heures</h3></div>
+    <h3>VFR · terrain de départ</h3>
+    <div class="seg" style="grid-template-columns:repeat(3,1fr);margin:10px 0" role="radiogroup" aria-label="Terrain de départ">
+      ${VFR_SITES.map(x => `<label title="${esc(x.name)}"><input type="radio" name="origin" value="${x.id}"${x.id === S.wx.origin ? ' checked' : ''}><span>${x.id}</span></label>`).join('')}
+    </div>
+    <p class="muted" style="margin:0">${esc((VFR_SITES.find(x => x.id === S.wx.origin) || {}).name || '')}. Chaque aérodrome ci-dessous est traité comme destination : météo au départ × météo à destination à l’heure d’arrivée estimée.</p>
     ${stale ? '<p class="warn">Données de plus de 30 min : actualise avant de décider.</p>' : ''}
-    ${wxCache.t ? rows : '<p class="muted">Actualise la météo pour obtenir l’estimation.</p>'}
-    <details style="margin-top:10px"><summary class="muted" style="cursor:pointer;min-height:32px">Minima utilisés : visi ≥ ${dec(min.vis)} m, plafond ≥ ${dec(min.ceil)} ft, vent ≤ ${dec(min.gust)} kt, ni orage ni CB</summary>
+    ${wxCache.t ? `<div class="wx" style="margin-top:6px">${routeBlock(S.wx.origin, Date.now())}</div>` : '<p class="muted">Actualise la météo pour obtenir les estimations.</p>'}
+    <details style="margin-top:10px"><summary class="muted" style="cursor:pointer;min-height:32px">Minima : visi ≥ ${dec(min.vis)} m, plafond ≥ ${dec(min.ceil)} ft, vent ≤ ${dec(min.gust)} kt, ni orage ni CB · croisière ${S.wx.speed} kt</summary>
       <div class="mins">
         <div><label for="m_vis">Visi min (m)</label><input id="m_vis" data-mf="vis" inputmode="numeric" value="${min.vis}"></div>
         <div><label for="m_ceil">Plafond min (ft)</label><input id="m_ceil" data-mf="ceil" inputmode="numeric" value="${min.ceil}"></div>
-        <div><label for="m_gust">Vent/rafale max (kt)</label><input id="m_gust" data-mf="gust" inputmode="numeric" value="${min.gust}"></div>
-      </div></details>
-    <p class="muted" style="margin:10px 0 0">Estimation indicative calculée à partir du METAR et du TAF. Elle ne remplace ni le briefing météo officiel ni la décision du commandant de bord.</p>
+        <div><label for="m_gust">Vent max (kt)</label><input id="m_gust" data-mf="gust" inputmode="numeric" value="${min.gust}"></div>
+      </div>
+      <label for="m_speed">Vitesse de croisière (kt)</label><input id="m_speed" inputmode="numeric" value="${S.wx.speed}" style="max-width:160px">
+    </details>
+    <p class="muted" style="margin:10px 0 0">Estimation indicative à partir des METAR et TAF, sans la météo en route. Elle ne remplace ni le briefing officiel ni la décision du commandant de bord.</p>
   </div>`;
 }
 
 function viewWeather() {
-  const st = S.wx.stations;
+  const st = S.wx.stations, now = Date.now();
   const cards = st.map(id => {
     const m = wxCache.metar[id], t = wxCache.taf[id];
     return `<div class="card wx">
       <div class="top"><h3>${esc(id)}${m && m.cat ? `<span class="cat ${esc(m.cat)}">${esc(m.cat)}</span>` : ''}</h3><span class="muted">${m && m.obs ? esc(ago(Date.parse(m.obs))) : ''}</span></div>
       ${m && m.name ? `<div class="muted">${esc(m.name)}</div>` : ''}
+      ${wxCache.t && id !== S.wx.origin ? routeBlock(id, now) : ''}
       <h4>METAR</h4><pre>${m ? esc(m.raw) : 'Pas de METAR disponible'}</pre>
       <h4>TAF</h4><pre>${t ? esc(fmtTaf(t)) : 'Pas de TAF disponible'}</pre>
     </div>`;
@@ -708,6 +856,65 @@ function viewWeather() {
     ${S.wx.key ? viewVfr() : ''}
     ${S.wx.key ? '' : `<div class="card"><b>Clé CheckWX nécessaire.</b> <span class="muted">Crée une clé gratuite sur <a href="https://www.checkwxapi.com" target="_blank" rel="noopener">checkwxapi.com</a>, puis colle-la dans Réglages.</span></div>`}
     ${cards || '<div class="card muted">Ajoute un aérodrome avec son code OACI.</div>'}`;
+}
+
+// ---------- Block time calculator ----------
+// Accepts "0832", "832", "08:32", "8h32", "8.32" or "8"; returns minutes after midnight or null
+function parseClock(v) {
+  const t = String(v || '').trim().toLowerCase();
+  if (!t) return null;
+  let h, m;
+  let x = t.match(/^(\d{1,2})\s*[:h.,]\s*(\d{1,2})$/);
+  if (x) { h = +x[1]; m = +x[2]; }
+  else if ((x = t.match(/^(\d{3,4})$/))) { h = +x[1].slice(0, -2); m = +x[1].slice(-2); }
+  else if ((x = t.match(/^(\d{1,2})h?$/))) { h = +x[1]; m = 0; }
+  else return null;
+  return h < 24 && m < 60 ? h * 60 + m : null;
+}
+const clock = min => pad(Math.floor(min / 60)) + ':' + pad(min % 60);
+const hhmm = min => pad(Math.floor(min / 60)) + ':' + pad(min % 60);
+// Duration from start to end; an end earlier than the start means the flight crossed midnight
+function rowDur(r) {
+  const a = parseClock(r.a), b = parseClock(r.b);
+  return a == null || b == null ? null : (b - a + 1440) % 1440;
+}
+const calcTotal = () => S.calc.reduce((s, r) => s + (rowDur(r) || 0), 0);
+
+function viewCalc() {
+  const tot = calcTotal();
+  return `<div class="top"><h2>Heures</h2><button data-act="calcCopy">Copier</button></div>
+  <div class="card">
+    <div class="muted">Total</div>
+    <div class="ctot" id="cTot">${hhmm(tot)}</div>
+    <div class="muted" id="cDec">${dec(tot / 60)} h en décimal · ${S.calc.filter(r => rowDur(r) != null).length} ligne(s)</div>
+  </div>
+  <div class="card">
+    <div class="chead"><span></span><span>Début</span><span>Fin</span><span class="right">Durée</span><span></span></div>
+    ${S.calc.map((r, i) => { const d = rowDur(r); return `<div class="crow">
+      <span class="n">${i + 1}</span>
+      <input data-ci2="${i}" data-k="a" value="${esc(r.a)}" placeholder="08:30" inputmode="numeric" autocomplete="off" aria-label="Début ligne ${i + 1}">
+      <input data-ci2="${i}" data-k="b" value="${esc(r.b)}" placeholder="09:45" inputmode="numeric" autocomplete="off" aria-label="Fin ligne ${i + 1}">
+      <span class="d" id="cd${i}">${d == null ? '—' : hhmm(d)}</span>
+      <button data-act="calcDel" data-i="${i}" aria-label="Supprimer la ligne ${i + 1}">×</button></div>`; }).join('')}
+    <div class="bar"><button class="pri" data-act="calcAdd">+ Ligne</button><button class="danger" data-act="calcClear">Tout effacer</button></div>
+    <p class="muted" style="margin:10px 0 0">Saisie rapide : 0832 ou 8:32. Après 4 chiffres, le curseur passe au champ suivant. Une fin plus tôt que le début compte comme un passage de minuit.</p>
+  </div>`;
+}
+
+function calcRefresh() {
+  const tot = calcTotal();
+  $('#cTot').textContent = hhmm(tot);
+  $('#cDec').textContent = `${dec(tot / 60)} h en décimal · ${S.calc.filter(r => rowDur(r) != null).length} ligne(s)`;
+  S.calc.forEach((r, i) => { const el = $('#cd' + i), d = rowDur(r); if (el) el.textContent = d == null ? '—' : hhmm(d); });
+}
+
+// Moves focus to the next time field, adding a row after the last one
+function calcNext(el) {
+  const all = [...document.querySelectorAll('[data-ci2]')], i = all.indexOf(el);
+  if (i < all.length - 1) { all[i + 1].focus(); all[i + 1].select(); return; }
+  S.calc.push({a: '', b: ''}); save(); render();
+  const again = document.querySelectorAll('[data-ci2]');
+  again[again.length - 2].focus();
 }
 
 function viewSettings() {
@@ -749,11 +956,11 @@ function viewSettings() {
       <label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       <button class="danger" data-act="reset">Tout effacer</button></div>
   </div>
-  <p class="muted">Kit FI · v4</p>`;
+  <p class="muted">Kit FI · v7</p>`;
 }
 
 // ---------- Router ----------
-const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, meteo: viewWeather, reglages: viewSettings};
+const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, meteo: viewWeather, heures: viewCalc, reglages: viewSettings};
 function current() { const h = location.hash.slice(1); return VIEWS[h] ? h : 'vols'; }
 function render() {
   const v = current();
@@ -794,6 +1001,24 @@ const ACT = {
     if (!confirm(`Supprimer ${c.name} ?`)) return; S.clients.splice(i, 1); save(); render();
   },
   wxRefresh() { fetchWx(); },
+  calcAdd() { S.calc.push({a: '', b: ''}); save(); render(); const l = document.querySelectorAll('[data-ci2]'); l[l.length - 2].focus(); },
+  calcDel(i) { S.calc.splice(i, 1); if (!S.calc.length) S.calc.push({a: '', b: ''}); save(); render(); },
+  calcClear() { if (!confirm('Effacer toutes les lignes ?')) return; S.calc = [{a: '', b: ''}, {a: '', b: ''}, {a: '', b: ''}]; save(); render(); },
+  calcCopy() { copyText(hhmm(calcTotal())); },
+  impCancel() { ui.imp = null; render(); },
+  impAll() {
+    const vis = impVisible().filter(([r]) => !r.dup), all = vis.every(([r]) => r.sel);
+    for (const [r] of vis) r.sel = !all;
+    render();
+  },
+  impDo() {
+    const sel = impVisible().filter(([r]) => r.sel).map(([r]) => r);
+    for (const r of sel) S.flights.push({id: uid(), ext: r.ext, date: r.date, clientId: r.clientId, student: r.student, reg: r.reg,
+      type: r.type, durMin: r.durMin, returnLeg: r.returnLeg, tier: tierFor(r.clientId, r.note) || r.tier, note: r.note});
+    if (ui.imp.month !== 'all') ui.month = ui.imp.month;
+    ui.imp = null; save(); render(); window.scrollTo(0, 0);
+    toast(`${sel.length} vol${sel.length > 1 ? 's' : ''} importé${sel.length > 1 ? 's' : ''}`);
+  },
   wxDel(i) { S.wx.stations.splice(i, 1); save(); render(); },
   exportJson() { download(`kit-fi-sauvegarde-${today()}.json`, JSON.stringify(S, null, 2), 'application/json'); },
   reset() { if (!confirm('Effacer toutes les données de cet appareil ?')) return; S = defaults(); save(); render(); toast('Données effacées'); }
@@ -833,6 +1058,12 @@ document.addEventListener('submit', e => {
 });
 
 document.addEventListener('input', e => {
+  const ci = e.target.dataset.ci2;
+  if (ci != null) {
+    S.calc[+ci][e.target.dataset.k] = e.target.value; save(); calcRefresh();
+    if (/^\d{4}$/.test(e.target.value.trim()) && parseClock(e.target.value) != null) calcNext(e.target);
+    return;
+  }
   if (e.target.id === 'f_client') $('#f_tierBox').innerHTML = tierField(e.target.value, '');
   if (e.target.closest('#flightForm')) flightPreview();
   if (e.target.id === 'b_month' && e.target.value) { ui.month = e.target.value; render(); }
@@ -853,6 +1084,22 @@ document.addEventListener('change', e => {
     else { const n = parseFloat(t.value.replace(',', '.')); c[k] = isNaN(n) ? 0 : n; }
     save(); toast('Enregistré');
   }
+  if (t.id === 'flFile' && t.files[0]) {
+    t.files[0].text().then(txt => { ui.imp = flImport(txt); render(); window.scrollTo(0, 0); })
+      .catch(() => toast('Fichier non reconnu : exporte le logbook Flightlogger en CSV'));
+  }
+  if (t.id === 'impMonth') { ui.imp.month = t.value; render(); }
+  if (t.dataset.ri != null && ui.imp) {
+    const r = ui.imp.rows[+t.dataset.ri];
+    r[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value;
+    if (t.dataset.k === 'sel') { t.closest('.imp').classList.toggle('off', !t.checked); $('#impBtn').textContent = impCountLabel(); }
+  }
+  if (t.dataset.ci2 != null) {
+    const v = parseClock(t.value);
+    if (v != null) { t.value = clock(v); S.calc[+t.dataset.ci2][t.dataset.k] = t.value; save(); calcRefresh(); }
+  }
+  if (t.name === 'origin') { S.wx.origin = t.value; save(); render(); }
+  if (t.id === 'm_speed') { const n = parseInt(t.value, 10); if (n >= 40) { S.wx.speed = n; save(); render(); } }
   if (t.dataset.mf) { const n = parseInt(t.value, 10); if (n >= 0) { S.wx.min[t.dataset.mf] = n; save(); render(); } }
   if (t.id === 's_wxkey') { S.wx.key = t.value.trim(); wxCache.t = 0; save(); toast('Clé enregistrée'); }
   if (t.id === 's_ck') { S.checklist = t.value.split('\n').map(s => s.trim()).filter(Boolean); save(); toast('Checklist enregistrée'); }
@@ -864,6 +1111,10 @@ document.addEventListener('change', e => {
       S = {...defaults(), ...data}; save(); render(); toast('Sauvegarde importée');
     }).catch(() => toast('Fichier de sauvegarde invalide'));
   }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ci2 != null) { e.preventDefault(); e.target.dispatchEvent(new Event('change', {bubbles: true})); calcNext(e.target); }
 });
 
 window.addEventListener('hashchange', () => { ui.viewDebrief = ui.editDebrief ? ui.viewDebrief : null; render(); });
