@@ -180,7 +180,105 @@
     return {date, periods, solo: soloRes, models: ok.map(m => m.model)};
   }
 
+  // ---------- IFR planning (Part-NCO) ----------
+  // Several points in one request per model (Open-Meteo accepts comma-separated coordinates)
+  async function fetchPoints(points, model, fetchFn) {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${points.map(p => p.lat).join(',')}&longitude=${points.map(p => p.lon).join(',')}` +
+      `&hourly=${VARS}&models=${model}&wind_speed_unit=kn&timezone=GMT&forecast_days=4`;
+    const r = await fetchFn(url);
+    if (!r.ok) throw new Error(`${model} ${r.status}`);
+    let j = await r.json();
+    if (!Array.isArray(j)) j = [j];
+    const out = {};
+    points.forEach((p, k) => {
+      const h = j[k] && j[k].hourly;
+      if (h && Array.isArray(h.time)) out[p.id] = {h, idx: new Map(h.time.map((t, i) => [Date.parse(t + ':00Z'), i]))};
+    });
+    return {model, pts: out};
+  }
+
+  // Ceiling (ft) and visibility (m) estimated from one model hour; null when the model has no data
+  function wxAt(m, id, t) {
+    const d = m.pts[id];
+    if (!d) return null;
+    const i = d.idx.get(t);
+    if (i == null) return null;
+    const h = d.h, low = at(h, 'cloud_cover_low', i), tt = at(h, 'temperature_2m', i), td = at(h, 'dew_point_2m', i);
+    if (low == null && tt == null) return null;
+    const ceil = low != null && low >= 60 && tt != null && td != null ? Math.max(0, Math.round((tt - td) * 4) * 100) : Infinity;
+    const vis = at(h, 'visibility', i), wc = at(h, 'weather_code', i);
+    return {ceil, vis: vis == null ? Infinity : vis, ts: wc >= 95};
+  }
+
+  // Destination usable at ETA (aerodrome operating minima): visibility at or above the approach minimum,
+  // and for a type A approach (MDH 250 ft or more) a ceiling at or above the MDH
+  function destOk(w, ad) {
+    if (!w) return null;
+    return w.vis >= ad.vis && (ad.dh < 250 || w.ceil >= ad.dh) && !w.ts;
+  }
+  // NCO.OP.140: no destination alternate needed if, from 1 h before to 1 h after ETA, ceiling >= DH/MDH + 1 000 ft and visibility >= 5 km
+  function noAltNeeded(ws, ad) { return ws.every(w => w && w.ceil >= ad.dh + 1000 && w.vis >= 5000); }
+  // NCO.OP.143 planning minima for a destination alternate over the same window
+  function altPlanOk(ws, ad) {
+    const need = !ad.iap ? {ceil: Math.max(2000, ad.msa || 0), vis: 5000}
+      : ad.dh < 250 ? {ceil: ad.dh + 200, vis: 1500} : {ceil: ad.dh + 400, vis: 3000};
+    return ws.every(w => w && w.ceil >= need.ceil && w.vis >= need.vis && !w.ts);
+  }
+  const altNeedText = ad => !ad.iap ? `plafond ≥ ${Math.max(2000, ad.msa || 0)} ft, visi ≥ 5 km`
+    : ad.dh < 250 ? `plafond ≥ ${ad.dh + 200} ft, visi ≥ 1 500 m` : `plafond ≥ ${ad.dh + 400} ft, visi ≥ 3 km`;
+  const distNm = (a, b) => {
+    const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+    return 3440.065 * 2 * Math.asin(Math.sqrt(h));
+  };
+
+  // IFR outlook for arrivals at `dest` during each period. ads: aerodromes {id, lat, lon, iap, dh, vis, msa}
+  async function ifrOutlook({tz, date, kinds, dest, ads, fetchFn}) {
+    const D = ads.find(a => a.id === dest);
+    if (!D) throw new Error('Destination inconnue');
+    if (!D.iap) throw new Error(`${D.id} n’a pas d’approche aux instruments : choisis une autre destination IFR`);
+    if (D.dh == null || D.vis == null) throw new Error(`Renseigne les minima d’approche de ${D.id} (DH/MDH et visibilité)`);
+    // Usable alternates: with complete approach minima, or without any instrument approach (NCO.OP.143 case 3)
+    const alts = ads.filter(a => a.id !== dest && (a.iap === false || (a.dh != null && a.vis != null))).map(a => ({...a, nm: distNm(D, a)})).sort((a, b) => a.nm - b.nm);
+    const pts = [D, ...alts];
+    const res = await Promise.allSettled(MODELS.map(m => fetchPoints(pts, m, fetchFn)));
+    const ok = res.filter(x => x.status === 'fulfilled').map(x => x.value);
+    if (!ok.length) throw new Error('Aucun modèle météo disponible');
+    const periods = periodsFor({lat: D.lat, lon: D.lon, tz, date, kinds, min: {vis: 0, ceil: 0, gust: 99}}).map(pr => {
+      const hours = [];
+      for (let t = Math.floor(pr.start / HOUR) * HOUR; t < pr.end; t += HOUR) {
+        const mid = t + HOUR / 2;
+        if (mid < pr.start || mid >= pr.end) continue;
+        let n = 0, good = 0, needAlt = 0, destBad = 0;
+        const altCount = {};
+        for (const m of ok) {
+          const win = [t - HOUR, t, t + HOUR].map(x => wxAt(m, D.id, x));
+          if (!win[1]) continue;
+          n++;
+          if (!destOk(win[1], D)) { destBad++; continue; }
+          if (noAltNeeded(win, D)) { good++; continue; }
+          needAlt++;
+          const a = alts.find(x => altPlanOk([t - HOUR, t, t + HOUR].map(y => wxAt(m, x.id, y)), x));
+          if (a) { good++; altCount[a.id] = (altCount[a.id] || 0) + 1; }
+        }
+        // Proposed alternate: the nearest one that meets the planning minima in most models
+        const alt = Object.keys(altCount).sort((a, b) => altCount[b] - altCount[a] || alts.find(x => x.id === a).nm - alts.find(x => x.id === b).nm)[0] || null;
+        hours.push({t, n, p: n ? good / n : null, needAlt: n ? needAlt / n : 0, destBad: n ? destBad / n : 0, alt});
+      }
+      const known = hours.filter(h => h.p != null);
+      const p = known.length ? Math.round(known.reduce((s, h) => s + h.p, 0) / known.length * 20) * 5 : null;
+      // Alternate for the period: proposed most often, nearest first
+      const tally = {};
+      for (const h of hours) if (h.alt && h.needAlt > 0) tally[h.alt] = (tally[h.alt] || 0) + 1;
+      const altId = Object.keys(tally).sort((a, b) => tally[b] - tally[a] || alts.find(x => x.id === a).nm - alts.find(x => x.id === b).nm)[0];
+      const alt = altId ? alts.find(x => x.id === altId) : null;
+      return {...pr, p, hours, alt: alt ? {id: alt.id, name: alt.name, nm: alt.nm, need: altNeedText(alt)} : null,
+        altNeeded: hours.some(h => h.needAlt > 0), destBadHours: hours.filter(h => h.destBad >= 0.5).map(h => h.t)};
+    });
+    return {dest: D.id, periods, models: ok.map(m => m.model)};
+  }
+
   const verdict = p => (p == null ? 'Pas de données' : p >= 70 ? 'Favorable' : p >= 40 ? 'Incertain' : 'Défavorable');
 
-  g.FIT_FORECAST = {dayOutlook, periodsFor, civilTwilight, sunriseSunset, crosswind, verdict, localDate, localHm, addDays, MODELS, SERA_NIGHT};
+  g.FIT_FORECAST = {dayOutlook, ifrOutlook, periodsFor, civilTwilight, sunriseSunset, crosswind, verdict, localDate, localHm, addDays, MODELS, SERA_NIGHT};
 })(globalThis);

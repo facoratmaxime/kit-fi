@@ -128,7 +128,7 @@ ul.fx{margin:6px 0 0;padding-left:18px;font-size:14px}ul.fx li{margin:2px 0}
 .chip button{min-height:32px;padding:2px 10px;border:0;background:none;color:var(--mute)}
 </style>
 
-<script src="forecast.js?v=20"></script>
+<script src="forecast.js?v=23"></script>
 <script>
 {
 // ---------- Constants ----------
@@ -170,6 +170,29 @@ const WB_PRESETS = [
     envelope: [[267, 410], [267, 482], [290, 600], [356, 600], [356, 410]], verified: true,
     source: 'Fiche Canavia FOR-OPV-009-PIVI (260528-1) : enveloppe relevée sur le graphique de la fiche'}
 ];
+// From the AIP France chart AD 2 LFPN IAC RWY25R FNA ILS LOC (10 JUL 2025), category A
+const LFPN_ILS = {iap: true, dh: 200, vis: 750, verified: true, note: 'IAC ILS 25R cat. A (AIP 10 JUL 2025) : DA 710 ft (DH 200), RVR 750 m. LOC : MDA 870 ft (MDH 360), RVR 1 200 m.'};
+// GCLB only has a simulated "ILS GPS SIM Rwy 07" for day VMC training: no instrument approach for IFR planning
+const GCLB_NOIAP = {iap: false, dh: null, vis: null, msa: 2000, verified: true,
+  note: 'Pas d’approche aux instruments : la procédure « ILS GPS SIM 07 » est simulée, réservée à l’entraînement de jour en VMC. Dégagement possible seulement avec plafond ≥ 2 000 ft (ou altitude mini de sécurité IFR) et visi ≥ 5 km.'};
+// IFR aerodromes per client. ILS values are standard CAT I minima (DH 200 ft, RVR 550 m), to confirm on each approach chart.
+const ILS_STD = {iap: true, dh: 200, vis: 550, verified: false, note: 'ILS CAT I standard, à confirmer sur l’IAC'};
+const IFR_DEFAULTS = {
+  astonfly: {dest: 'LFPN', ads: [
+    {id: 'LFPN', name: 'Toussus-le-Noble', lat: 48.7519, lon: 2.1061, ...LFPN_ILS},
+    {id: 'LFPO', name: 'Paris-Orly', lat: 48.7233, lon: 2.3794, ...ILS_STD},
+    {id: 'LFPB', name: 'Paris-Le Bourget', lat: 48.9694, lon: 2.4414, ...ILS_STD},
+    {id: 'LFPG', name: 'Paris-CDG', lat: 49.0097, lon: 2.5478, ...ILS_STD},
+    {id: 'LFOB', name: 'Beauvais-Tillé', lat: 49.4544, lon: 2.1128, ...ILS_STD},
+    {id: 'LFPT', name: 'Pontoise', lat: 49.0966, lon: 2.0408, iap: true, dh: null, vis: null, verified: false, note: 'Minima à renseigner depuis l’IAC'}]},
+  canavia: {dest: 'GCLP', ads: [
+    {id: 'GCLP', name: 'Gran Canaria', lat: 27.9319, lon: -15.3866, ...ILS_STD},
+    {id: 'GCTS', name: 'Tenerife Sur', lat: 28.0445, lon: -16.5725, ...ILS_STD},
+    {id: 'GCXO', name: 'Tenerife Norte', lat: 28.4827, lon: -16.3415, ...ILS_STD},
+    {id: 'GCFV', name: 'Fuerteventura', lat: 28.4527, lon: -13.8638, ...ILS_STD},
+    {id: 'GCRR', name: 'Lanzarote', lat: 28.9455, lon: -13.6052, ...ILS_STD},
+    {id: 'GCLB', name: 'El Berriel', lat: 27.7825, lon: -15.5072, ...GCLB_NOIAP}]}
+};
 // Default regulatory deadlines (dates filled in by the user)
 const DL_DEFAULTS = ['Visite médicale classe 1', 'FI(A)', 'CRI(A) MEP', 'IRI(A)', 'FI-UPRT(A)', 'Qualification SEP(land)', 'Qualification MEP(land)', 'IR(A)'];
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -245,6 +268,9 @@ function migrate(s) {
   if (!s.solo) s.solo = {tdp: 1200, elev: 538, xwind: 15};
   if (!s.wb) { const p = {id: 'wb1', reg: '', ...JSON.parse(JSON.stringify(WB_TEMPLATES.c172s)), empty: {w: 0, arm: 0}, verified: false}; s.wb = {profiles: [p], sel: p.id, load: {}, inKg: true, inL: true}; }
   for (const pr of WB_PRESETS) if (!s.wb.profiles.some(x => x.id === pr.id)) s.wb.profiles.push(JSON.parse(JSON.stringify(pr)));
+  if (!s.ifr) s.ifr = JSON.parse(JSON.stringify(IFR_DEFAULTS));
+  { const a = (s.ifr.astonfly.ads || []).find(x => x.id === 'LFPN'); if (a && a.dh == null) Object.assign(a, LFPN_ILS); }
+  { const a = (s.ifr.canavia.ads || []).find(x => x.id === 'GCLB'); if (a && !a.verified) Object.assign(a, GCLB_NOIAP); }
   if (!Array.isArray(s.deadlines)) s.deadlines = DL_DEFAULTS.map((name, i) => ({id: 'dl' + i, name, date: '', note: ''}));
   if (!s.wx.origin) s.wx.origin = 'LFPN';
   if (!s.wx.speed) s.wx.speed = 100;
@@ -286,7 +312,7 @@ function amounts(f) {
 }
 
 // UI state that is not persisted
-const ui = {statPeriod: '12m', soloChk: new Set(), soloChkOpen: false, fcSite: (() => { try { return localStorage.getItem('kitfi.fcsite') || 'astonfly'; } catch (e) { return 'astonfly'; } })(), tool: 'heures', open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
+const ui = {fcMode: (() => { try { return localStorage.getItem('kitfi.fcmode') || 'vfr'; } catch (e) { return 'vfr'; } })(), statPeriod: '12m', soloChk: new Set(), soloChkOpen: false, fcSite: (() => { try { return localStorage.getItem('kitfi.fcsite') || 'astonfly'; } catch (e) { return 'astonfly'; } })(), tool: 'heures', open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
 
 // ---------- Views ----------
 function viewFlights() {
@@ -1195,14 +1221,20 @@ function viewForecast(site) {
     return `<h2>${esc(FC_SITES[site].title)}</h2><div class="card warn">Le module de prévision n’est pas chargé (version en cache ou pas de réseau). Ferme complètement l’app puis rouvre-la avec du réseau.</div>`;
   const cfg = FC_SITES[site], c = fcCache[site] && fcCache[site].key === fcKey(site) ? fcCache[site] : null, busy = ol.busy[site];
   const tzName = cfg.tz === 'Europe/Paris' ? 'heure de Paris' : 'heure des Canaries';
-  return `<div class="top"><h2>Prévisions</h2><button class="pri" data-act="olRefresh" data-id="${site}"${busy ? ' disabled' : ''}>${busy ? 'Calcul…' : 'Actualiser'}</button></div>
+  const ifr = ui.fcMode === 'ifr', bz = ifr ? ifrState.busy[site] : busy;
+  const head = `<div class="top"><h2>Prévisions</h2><button class="pri" data-act="${ifr ? 'ifrRefresh' : 'olRefresh'}" data-id="${site}"${bz ? ' disabled' : ''}>${bz ? 'Calcul…' : 'Actualiser'}</button></div>
   <div class="seg" style="grid-template-columns:repeat(${Object.keys(FC_SITES).length},1fr);margin:6px 0" role="radiogroup" aria-label="Client">
     ${Object.entries(FC_SITES).map(([id, x]) => `<label><input type="radio" name="fcsite" value="${id}"${id === site ? ' checked' : ''}><span>${esc(x.client)} · ${esc(x.ad)}</span></label>`).join('')}
+  </div>
+  <div class="seg" style="grid-template-columns:repeat(2,1fr);margin:6px 0" role="radiogroup" aria-label="Règles de vol">
+    ${[['vfr', 'VFR'], ['ifr', 'IFR']].map(([v, l]) => `<label><input type="radio" name="fcmode" value="${v}"${ui.fcMode === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}
   </div>
   <div class="seg" style="grid-template-columns:repeat(3,1fr);margin:6px 0 4px" role="radiogroup" aria-label="Jour">
     ${['Aujourd’hui', 'Demain', 'Après-demain'].map((l, i) => `<label><input type="radio" name="olday" value="${i}"${i === ol.day ? ' checked' : ''}><span>${l}</span></label>`).join('')}
   </div>
-  <p class="muted" style="margin:8px 0 0"><b>${esc(cfg.ad)} ${esc(cfg.name)}</b> · ${esc(dayLabel(fcDate(site)))} · ${tzName}</p>
+`;
+  if (ifr) return head + viewIfr(site);
+  return head + `<p class="muted" style="margin:8px 0 0"><b>${esc(cfg.ad)} ${esc(cfg.name)}</b> · ${esc(dayLabel(fcDate(site)))} · ${tzName}</p>
   ${ol.error[site] ? `<p class="warn">${esc(ol.error[site])}</p>` : ''}
   ${c ? (cfg.solo ? soloCard(c.r, cfg) : '') + c.r.periods.map(pr => periodCard(pr, cfg.tz)).join('') : `<div class="card muted">${busy ? 'Calcul en cours…' : 'Pas encore de prévision pour ce jour.'}</div>`}
   <p class="muted">Matin : du début du crépuscule civil à 13 h · après-midi : de 13 h à la fin du crépuscule civil · nuit : de la fin du crépuscule civil du soir au début du crépuscule civil du matin (définition SERA). Vert : au moins 75 % des modèles en VFR${c ? ` · modèles utilisés : ${c.r.models.length}/4 · calcul ${esc(ago(c.t))}` : ''}.</p>
@@ -1216,6 +1248,75 @@ function viewForecast(site) {
   </div>` : ''}`;
 }
 const viewPrevisions = () => viewForecast(ui.fcSite);
+
+// ---------- IFR outlook (Part-NCO planning rules) ----------
+const ifrCache = {};
+const ifrState = {busy: {}, error: {}};
+const ifrKey = site => `${fcDate(site)}|${JSON.stringify(S.ifr[site])}`;
+
+async function loadIfr(site) {
+  if (ifrState.busy[site] || !FIT_FORECAST.ifrOutlook) return;
+  const cfg = FC_SITES[site], I = S.ifr[site];
+  ifrState.busy[site] = true; ifrState.error[site] = ''; render();
+  const key = ifrKey(site);
+  try {
+    const r = await FIT_FORECAST.ifrOutlook({tz: cfg.tz, date: fcDate(site), kinds: cfg.kinds, dest: I.dest, ads: I.ads, fetchFn: u => fetch(u)});
+    ifrCache[site] = {t: Date.now(), key, r};
+  } catch (e) {
+    ifrState.error[site] = e.message === 'Failed to fetch' ? 'Pas de réseau.' : e.message;
+  }
+  ifrState.busy[site] = false;
+  if (current() === 'previsions' && ui.fcSite === site) render();
+}
+
+function ifrPeriodCard(pr, tz, I) {
+  const hm = t => FIT_FORECAST.localHm(t, tz), p = pr.p;
+  const cls = p == null ? 'v-na' : p >= 70 ? 'v-ok' : p >= 40 ? 'v-mid' : 'v-ko';
+  const txt = p == null ? 'Pas de données' : p >= 70 ? 'IFR possible' : p >= 40 ? 'IFR incertain' : 'IFR non planifiable';
+  const altAd = pr.alt && I.ads.find(a => a.id === pr.alt.id);
+  return `<div class="card">
+    <div class="top"><h3>${esc(pr.label)} <span class="muted" style="font-weight:400">arrivée ${hm(pr.start)}–${hm(pr.end)}</span></h3><span class="pct">${p == null ? '—' : p + ' %'}</span></div>
+    <span class="verdict ${cls}">${txt}</span>
+    <div class="hrs" style="grid-template-columns:repeat(${Math.max(1, pr.hours.length)},minmax(0,1fr))">${pr.hours.map(h => `<div title="${h.p == null ? 'pas de données' : `${Math.round(h.p * 100)} % des modèles : destination aux minima et dégagement trouvé si nécessaire${h.alt ? ` (${h.alt})` : ''}`}"><i class="${h.p == null ? 'n' : h.p >= 0.75 ? 'g' : h.p >= 0.5 ? 'a' : 'r'}"></i>${new Date(h.t).toLocaleTimeString('fr-FR', {timeZone: tz, hour: '2-digit'}).replace(/\D/g, '')}</div>`).join('')}</div>
+    <p style="margin:8px 0 0">${!pr.altNeeded ? '<b>Dégagement non requis</b> <span class="muted">(plafond ≥ DH/MDH + 1 000 ft et visi ≥ 5 km à destination, ETA ± 1 h)</span>'
+      : pr.alt ? `<b>Dégagement proposé : ${esc(pr.alt.id)} ${esc(pr.alt.name)}</b> <span class="muted">à ${Math.round(pr.alt.nm)} NM · minima de planification ${esc(pr.alt.need)}${altAd && !altAd.verified ? ' · minima à confirmer' : ''}</span>`
+      : '<b class="warn">Aucun dégagement ne respecte les minima de planification</b>'}</p>
+    ${pr.destBadHours.length ? `<ul class="fx"><li>${esc(I.dest)} sous les minima d’approche : ${esc(hourRanges(pr.destBadHours, tz))}</li></ul>` : ''}
+  </div>`;
+}
+
+function viewIfr(site) {
+  const cfg = FC_SITES[site], I = S.ifr[site], busy = ifrState.busy[site];
+  const c = ifrCache[site] && ifrCache[site].key === ifrKey(site) ? ifrCache[site] : null;
+  const D = I.ads.find(a => a.id === I.dest);
+  return `<label for="ifr_dest" style="margin-top:4px">Destination IFR</label>
+  <select id="ifr_dest">${I.ads.filter(a => a.iap).map(a => `<option value="${esc(a.id)}"${a.id === I.dest ? ' selected' : ''}>${esc(a.id)} ${esc(a.name)}</option>`).join('')}</select>
+  <p class="muted" style="margin:6px 0 0">${esc(dayLabel(fcDate(site)))}${D && D.dh != null ? ` · minima ${esc(D.id)} : DH/MDH ${D.dh} ft, visi ${D.vis} m${D.verified ? '' : ' (à confirmer)'}` : ''}</p>
+  ${ifrState.error[site] ? `<p class="warn">${esc(ifrState.error[site])}</p>` : ''}
+  ${c ? c.r.periods.map(pr => ifrPeriodCard(pr, cfg.tz, I)).join('') : `<div class="card muted">${busy ? 'Calcul en cours…' : ifrState.error[site] ? 'Corrige la donnée signalée puis actualise.' : 'Pas encore de prévision.'}</div>`}
+  <div class="card"><h3>Règles appliquées (Part-NCO)</h3>
+    <ul class="fx" style="margin-top:4px">
+      <li>Destination : visibilité ≥ minimum de l’approche, et plafond ≥ MDH pour une approche de type A (MDH ≥ 250 ft), à l’heure d’arrivée.</li>
+      <li>NCO.OP.140 : dégagement obligatoire, sauf si de ETA − 1 h à ETA + 1 h la destination a un plafond ≥ DH/MDH + 1 000 ft et une visibilité ≥ 5 km.</li>
+      <li>NCO.OP.143, sur la même fenêtre au dégagement : DH &lt; 250 ft → plafond ≥ DH + 200 ft et visi ≥ 1 500 m ; DH/MDH ≥ 250 ft → plafond ≥ DH/MDH + 400 ft et visi ≥ 3 km ; sans approche aux instruments → plafond ≥ 2 000 ft (ou altitude minimale de sécurité IFR) et visi ≥ 5 km.</li>
+      <li>Dégagement proposé : le plus proche de la destination qui respecte ces minima dans la majorité des modèles. Orage = non utilisable.</li>
+    </ul>
+    <p class="muted" style="margin:6px 0 0">Plafond estimé par les modèles (couverture basse et écart température / point de rosée) : c’est une tendance. La décision se prend sur les TAF et METAR officiels, avec les règles d’interprétation des TAF (AMC1 NCO.OP.160).</p></div>
+  <details class="card set" data-sec="ifr-ads-${site}"${secOpen('ifr-ads-' + site)}>
+    <summary><div><h3>Aérodromes et minima</h3><span class="muted">${I.ads.length} terrains · ${I.ads.filter(a => !a.verified).length} à confirmer</span></div></summary>
+    ${I.ads.map((a, i) => `<div class="cl-item" data-ifr="${i}">
+      <div class="top" style="margin:4px 0"><b>${esc(a.id)} <span class="muted" style="font-weight:400">${esc(a.name)}</span></b><button data-act="ifrDel" data-i="${i}" aria-label="Supprimer ${esc(a.id)}" style="color:var(--mute);padding:0 10px">×</button></div>
+      <label class="chk" style="margin:0"><input type="checkbox" data-ik="iap"${a.iap ? ' checked' : ''}> Approche aux instruments</label>
+      ${a.iap ? `<div class="row"><div><label>DH/MDH (ft)</label><input data-ik="dh" inputmode="numeric" value="${a.dh ?? ''}"></div><div><label>Visi / RVR mini (m)</label><input data-ik="vis" inputmode="numeric" value="${a.vis ?? ''}"></div></div>`
+        : `<div class="row"><div><label>Altitude mini de sécurité IFR (ft)</label><input data-ik="msa" inputmode="numeric" value="${a.msa ?? 2000}"></div></div>`}
+      ${a.note ? `<p class="muted" style="margin:4px 0">${esc(a.note)}</p>` : ''}
+      <label class="chk" style="margin:0"><input type="checkbox" data-ik="verified"${a.verified ? ' checked' : ''}> Minima vérifiés sur la carte</label>
+    </div>`).join('')}
+    <h4 style="margin:14px 0 0">Ajouter un aérodrome</h4>
+    <div class="row"><div><label>OACI</label><input id="ifr_new_id" maxlength="4" style="text-transform:uppercase"></div><div><label>Latitude</label><input id="ifr_new_lat" inputmode="decimal" placeholder="48.75"></div><div><label>Longitude</label><input id="ifr_new_lon" inputmode="decimal" placeholder="2.10"></div></div>
+    <div class="bar"><button data-act="ifrAdd">Ajouter</button><button data-act="ifrReset">Revenir à la liste par défaut</button></div>
+  </details>`;
+}
 
 // ---------- Tools: flight time calculator and red night light ----------
 function viewTools() {
@@ -1610,7 +1711,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v22</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v24</p>`;
 }
 
 
@@ -1620,7 +1721,7 @@ const HIDDEN_VIEWS = ['vols', 'debriefs']; // hidden for now, kept for later
 function current() {
   let h = location.hash.slice(1);
   if (h === 'heures') h = 'tools';
-  if (h === 'astonfly' || h === 'canavia') { if (ui.fcSite !== h) { ui.fcSite = h; try { localStorage.setItem('kitfi.fcsite', h); } catch (e) {} } h = 'previsions'; } return VIEWS[h] && !HIDDEN_VIEWS.includes(h) ? h : 'factu'; }
+  if (h === 'astonfly' || h === 'canavia') { ui.fcSite = h; try { localStorage.setItem('kitfi.fcsite', h); history.replaceState(null, '', '#previsions'); } catch (e) {} h = 'previsions'; } return VIEWS[h] && !HIDDEN_VIEWS.includes(h) ? h : 'factu'; }
 function render() {
   const v = current();
   $('#app').innerHTML = VIEWS[v]();
@@ -1629,6 +1730,8 @@ function render() {
   flightPreview();
   if (v === 'tools' && ui.tool === 'heures') calcRefresh();
   const fs = ui.fcSite;
+  if (v === 'previsions' && ui.fcMode === 'ifr' && window.FIT_FORECAST && FIT_FORECAST.ifrOutlook && !ifrState.busy[fs] && !ifrState.error[fs]
+    && (!ifrCache[fs] || ifrCache[fs].key !== ifrKey(fs) || Date.now() - ifrCache[fs].t > 3600000)) loadIfr(fs);
   if (v === 'previsions' && window.FIT_FORECAST && FIT_FORECAST.dayOutlook && !ol.busy[fs] && !ol.error[fs] && (!fcCache[fs] || fcCache[fs].key !== fcKey(fs) || Date.now() - fcCache[fs].t > 3600000)) loadOutlook(fs);
   if (v === 'meteo' && S.wx.sortGeo && !geo.busy && (!myPos || Date.now() - myPos.t > 600000)) locate(true);
   // Refresh weather when opening the page with data older than 10 minutes
@@ -1669,6 +1772,20 @@ const ACT = {
     if (!confirm(`Supprimer ${c.name} ?`)) return; S.clients.splice(i, 1); save(); render();
   },
   wxRefresh() { fetchWx(); },
+  ifrRefresh(site) { ifrState.error[site] = ''; delete ifrCache[site]; loadIfr(site); },
+  ifrDel(i) { const I = S.ifr[ui.fcSite], a = I.ads[i]; if (!a || a.id === I.dest) { toast('Change d’abord de destination'); return; } I.ads.splice(i, 1); ifrState.error[ui.fcSite] = ''; save(); render(); },
+  ifrAdd() {
+    const id = $('#ifr_new_id').value.trim().toUpperCase(), lat = parseFloat($('#ifr_new_lat').value.replace(',', '.')), lon = parseFloat($('#ifr_new_lon').value.replace(',', '.'));
+    const I = S.ifr[ui.fcSite];
+    if (!/^[A-Z]{4}$/.test(id) || isNaN(lat) || isNaN(lon)) { toast('OACI à 4 lettres, latitude et longitude en degrés décimaux'); return; }
+    if (I.ads.some(a => a.id === id)) { toast(id + ' existe déjà'); return; }
+    I.ads.push({id, name: '', lat, lon, iap: true, dh: null, vis: null, verified: false, note: 'Minima à renseigner depuis l’IAC'});
+    ifrState.error[ui.fcSite] = ''; save(); render();
+  },
+  ifrReset() {
+    if (!confirm('Revenir à la liste d’aérodromes par défaut pour ce client ?')) return;
+    S.ifr[ui.fcSite] = JSON.parse(JSON.stringify(IFR_DEFAULTS[ui.fcSite])); ifrState.error[ui.fcSite] = ''; save(); render();
+  },
   wbNew() { const p = wbNewProfile(); S.wb.profiles.push(p); S.wb.sel = p.id; ui.open.add('wb-data'); save(); render(); },
   wbDel() {
     const p = wbProfile(); if (!p || !confirm(`Supprimer ${p.reg || 'cet avion'} ?`)) return;
@@ -1855,6 +1972,14 @@ document.addEventListener('change', e => {
   if (t.dataset.dl) {
     const d = S.deadlines.find(x => x.id === t.dataset.dl);
     if (d) { d[t.dataset.k] = t.value.trim(); save(); if (t.dataset.k === 'date') { render(); updateToolsBadge(); } }
+  }
+  if (t.name === 'fcmode') { ui.fcMode = t.value; try { localStorage.setItem('kitfi.fcmode', t.value); } catch (e) {} render(); }
+  if (t.id === 'ifr_dest') { S.ifr[ui.fcSite].dest = t.value; ifrState.error[ui.fcSite] = ''; save(); render(); }
+  if (t.dataset.ik) {
+    const a = S.ifr[ui.fcSite].ads[+t.closest('[data-ifr]').dataset.ifr], k = t.dataset.ik;
+    if (k === 'iap' || k === 'verified') a[k] = t.checked;
+    else { const n = parseInt(t.value, 10); a[k] = isNaN(n) ? null : n; }
+    ifrState.error[ui.fcSite] = ''; save(); render();
   }
   if (t.name === 'fcsite') { ui.fcSite = t.value; try { localStorage.setItem('kitfi.fcsite', t.value); } catch (e) {} render(); }
   if (t.name === 'tool') { ui.tool = t.value; render(); }
