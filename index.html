@@ -70,7 +70,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a svg{width:22px;height:22px;flex:none}
   <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg><span>Météo</span></a>
   <a href="#astonfly" data-v="astonfly"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18"/><path d="M4 15l14-6 2 2-12 6-4-2z"/><path d="M9 11l-3-4h2l5 3"/></svg><span>Astonfly</span></a>
   <a href="#canavia" data-v="canavia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="17" cy="7" r="3"/><path d="M2 18c3-2 5-2 8 0s5 2 8 0 3-1 4-1"/><path d="M4 14l10-4 2 2-8 4-4-2z"/></svg><span>Canavia</span></a>
-  <a href="#heures" data-v="heures"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><span>Heures</span></a>
+  <a href="#tools" data-v="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.6-.6-2.3z"/></svg><span>Tools</span></a>
   <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Réglages</span></a>
 </nav>
 <div class="toast" id="toast"></div>
@@ -118,6 +118,14 @@ ul.fx{margin:6px 0 0;padding-left:18px;font-size:14px}ul.fx li{margin:2px 0}
 .ctot{font-size:clamp(40px,12vw,60px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .hrs{display:grid;gap:3px;margin:12px 0 2px}.hrs div{text-align:center;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
 .hrs i{display:block;height:34px;border-radius:4px;margin-bottom:3px}.hrs .g{background:#1f8a4c}.hrs .a{background:#e0a100}.hrs .r{background:#c62828}.hrs .n{background:var(--line)}
+.redlight{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:24px 16px calc(32px + env(safe-area-inset-bottom));touch-action:manipulation}
+.redlight .ctl{width:100%;max-width:420px;background:rgba(0,0,0,.55);border-radius:14px;padding:14px;color:#ff6b6b;transition:opacity .3s}
+.redlight .ctl.hide{opacity:0;pointer-events:none}.redlight input[type=range]{width:100%;accent-color:#c00;min-height:44px}
+.redlight button{background:#300;border-color:#600;color:#ff8080;width:100%}
+.set>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.set>summary::-webkit-details-marker{display:none}.set>summary::after{content:'+';font-size:22px;color:var(--mute)}.set[open]>summary::after{content:'–'}
+.set>summary h3{margin:0}.set>summary .muted{font-size:13px}
+.cl-item{border:1px solid var(--line);border-radius:10px;padding:4px 12px;margin:8px 0}
 .chip button{min-height:32px;padding:2px 10px;border:0;background:none;color:var(--mute)}
 </style>
 
@@ -208,6 +216,7 @@ function migrate(s) {
   if (!s.wx.min) s.wx.min = {vis: 5000, ceil: 1500, gust: 25};
   if (!Array.isArray(s.calc) || !s.calc.length) s.calc = [{a: '', t: '', l: '', b: ''}];
   if (!s.ast) s.ast = {from: 8, to: 18, topic: ''};
+  if (!s.redLevel) s.redLevel = 40;
   if (!s.wx.origin) s.wx.origin = 'LFPN';
   if (!s.wx.speed) s.wx.speed = 100;
   for (const c of s.clients) {
@@ -248,7 +257,7 @@ function amounts(f) {
 }
 
 // UI state that is not persisted
-const ui = {editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
+const ui = {tool: 'heures', open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
 
 // ---------- Views ----------
 function viewFlights() {
@@ -1130,11 +1139,94 @@ function viewForecast(site) {
 const viewAstonfly = () => viewForecast('astonfly');
 const viewCanavia = () => viewForecast('canavia');
 
+// ---------- Tools: flight time calculator and red night light ----------
+function viewTools() {
+  const t = ui.tool;
+  return `<div class="seg" style="grid-template-columns:repeat(2,1fr);margin:4px 0 6px" role="radiogroup" aria-label="Outil">
+      <label><input type="radio" name="tool" value="heures"${t === 'heures' ? ' checked' : ''}><span>Heures</span></label>
+      <label><input type="radio" name="tool" value="light"${t === 'light' ? ' checked' : ''}><span>Lumière rouge</span></label>
+    </div>
+    ${t === 'light' ? viewLight() : viewCalc()}`;
+}
+
+function viewLight() {
+  return `<div class="top"><h2>Lumière rouge</h2></div>
+  <div class="card">
+    <p style="margin-top:0">Écran rouge plein écran pour lire une carte ou une checklist la nuit sans perdre l’adaptation de l’œil à l’obscurité.</p>
+    <label for="rl_level">Intensité : <b id="rlVal">${S.redLevel} %</b></label>
+    <input type="range" id="rl_level" min="5" max="100" step="5" value="${S.redLevel}">
+    <div style="height:56px;border-radius:10px;margin:10px 0;background:${redColor(S.redLevel)}" id="rlPrev"></div>
+    <button class="pri" data-act="redOn" style="width:100%;background:#b00000;border-color:#b00000">Allumer la lumière rouge</button>
+    <p class="muted" style="margin:10px 0 0">Touche l’écran rouge pour afficher les réglages et le bouton Éteindre. L’écran reste allumé tant que la lumière est active. Baisse aussi la luminosité du téléphone : une page web ne peut pas la régler.</p>
+  </div>`;
+}
+
+const redColor = lvl => `rgb(${Math.round(30 + lvl * 2.25)},0,0)`;
+const red = {el: null, lock: null, timer: 0};
+
+async function keepAwake() {
+  try { if ('wakeLock' in navigator) red.lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+
+function redShowControls() {
+  const c = red.el && red.el.querySelector('.ctl');
+  if (!c) return;
+  c.classList.remove('hide');
+  clearTimeout(red.timer);
+  red.timer = setTimeout(() => c.classList.add('hide'), 4000);
+}
+
+function redOn() {
+  if (red.el) return;
+  const el = document.createElement('div');
+  el.className = 'redlight';
+  el.style.background = redColor(S.redLevel);
+  el.innerHTML = `<div class="ctl"><label for="rl_full" style="color:#ff8080;margin-top:0">Intensité</label>
+    <input type="range" id="rl_full" min="5" max="100" step="5" value="${S.redLevel}" aria-label="Intensité">
+    <button data-act="redOff">Éteindre</button></div>`;
+  el.addEventListener('click', e => { if (!e.target.closest('.ctl')) redShowControls(); });
+  document.body.appendChild(el);
+  red.el = el;
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) { red.theme = meta.content; meta.content = '#000000'; }
+  try { if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } catch (e) {}
+  keepAwake();
+  redShowControls();
+}
+
+function redOff() {
+  if (!red.el) return;
+  red.el.remove(); red.el = null;
+  clearTimeout(red.timer);
+  try { if (red.lock) red.lock.release(); } catch (e) {}
+  red.lock = null;
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta && red.theme) meta.content = red.theme;
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+}
+
+// The wake lock is dropped when the app goes to the background: take it again on return
+document.addEventListener('visibilitychange', () => { if (red.el && document.visibilityState === 'visible') keepAwake(); });
+// Leaving fullscreen with the system back gesture also switches the light off
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && red.el) redOff(); });
+
+// ---------- Settings ----------
+function clientSummary(c) {
+  if (c.mode === 'tiers') return `Blocs ${(c.tiers || []).map(t => `${t.name} ${dec(t.ttc)} €`).join(' / ')} TTC`;
+  return `${dec(c.rate)} €/h${c.briefH ? ` · briefing ${dec(c.briefH)} h à ${dec(c.briefPct)} %` : ''} · ${c.vat ? 'TVA ' + dec(c.vat) + ' %' : 'sans TVA'}`;
+}
+const secOpen = id => ui.open.has(id) ? ' open' : '';
+
 function viewSettings() {
+  const min = S.wx.min;
   return `<div class="top"><h2>Réglages</h2></div>
-  <div class="card"><h3>Clients et règles de facturation</h3>
-    <p class="muted">Briefing : heures ajoutées par vol (hors vols retour), facturées au pourcentage du taux horaire.</p>
-    ${S.clients.map((c, i) => `<div class="comp" data-ci="${i}">
+
+  <details class="card set" data-sec="billing"${secOpen('billing')}>
+    <summary><div><h3>Facturation</h3><span class="muted">${S.clients.length} client${S.clients.length > 1 ? 's' : ''} · tarifs et TVA</span></div></summary>
+    <p class="muted">Briefing : heures ajoutées à chaque vol (sauf vols retour), facturées au pourcentage du taux horaire.</p>
+    ${S.clients.map((c, i) => `<details class="cl-item" data-sec="client-${esc(c.id)}"${secOpen('client-' + c.id)}>
+      <summary class="set-sum" style="cursor:pointer;min-height:44px;padding:8px 0"><b>${esc(c.name)}</b> <span class="muted">${esc(clientSummary(c))}</span></summary>
+      <div class="comp" data-ci="${i}" style="border:0;padding-top:0">
       <div class="row">
         <div><label>Nom</label><input data-cf="name" value="${esc(c.name)}"></div>
         <div><label>Mode de facturation</label><select data-cf="mode"><option value="hourly"${c.mode !== 'tiers' ? ' selected' : ''}>Taux horaire</option><option value="tiers"${c.mode === 'tiers' ? ' selected' : ''}>Forfaits par bloc (TTC)</option></select></div>
@@ -1147,41 +1239,67 @@ function viewSettings() {
       <label>Blocs, un par ligne : nom = montant TTC</label><textarea data-cf="tiers" rows="3">${esc((c.tiers || []).map(t => t.name + ' = ' + dec(t.ttc)).join('\n'))}</textarea>` : `
       <div class="row">
         <div><label>Taux horaire (€)</label><input data-cf="rate" inputmode="decimal" value="${dec(c.rate)}"></div>
+        <div><label>TVA (%)</label><input data-cf="vat" inputmode="decimal" value="${dec(c.vat)}"></div>
         <div><label>Briefing (h / vol)</label><input data-cf="briefH" inputmode="decimal" value="${dec(c.briefH)}"></div>
         <div><label>Briefing (% du taux)</label><input data-cf="briefPct" inputmode="decimal" value="${dec(c.briefPct)}"></div>
-        <div><label>TVA (%)</label><input data-cf="vat" inputmode="decimal" value="${dec(c.vat)}"></div>
       </div>`}
       <label>Trame de débrief</label><select data-cf="template"><option value="canavia"${c.template === 'canavia' ? ' selected' : ''}>Canavia</option><option value="standard"${c.template === 'standard' ? ' selected' : ''}>Standard</option></select>
       <div class="bar"><button class="danger" data-act="delClient" data-i="${i}">Supprimer ce client</button></div>
-    </div>`).join('')}
+      </div></details>`).join('')}
     <div class="bar"><button data-act="addClient">+ Client</button></div>
-  </div>
-  <div class="card"><h3>Météo</h3>
+  </details>
+
+  <details class="card set" data-sec="weather"${secOpen('weather')}>
+    <summary><div><h3>Météo et minima</h3><span class="muted">Clé CheckWX ${S.wx.key ? 'renseignée' : 'manquante'} · visi ${dec(min.vis)} m · plafond ${dec(min.ceil)} ft · vent ${dec(min.gust)} kt</span></div></summary>
     <label for="s_wxkey">Clé API CheckWX (gratuite sur checkwxapi.com)</label>
     <input id="s_wxkey" value="${esc(S.wx.key)}" autocomplete="off" spellcheck="false">
-  </div>
-  <div class="card"><h3>Checklist de clôture</h3>
+    <h4 style="margin:16px 0 0">Minima VFR de jour</h4>
+    <div class="mins">
+      <div><label for="sm_vis">Visi min (m)</label><input id="sm_vis" data-mf="vis" inputmode="numeric" value="${min.vis}"></div>
+      <div><label for="sm_ceil">Plafond min (ft)</label><input id="sm_ceil" data-mf="ceil" inputmode="numeric" value="${min.ceil}"></div>
+      <div><label for="sm_gust">Vent max (kt)</label><input id="sm_gust" data-mf="gust" inputmode="numeric" value="${min.gust}"></div>
+    </div>
+    <p class="muted">Utilisés par l’onglet Météo et les prévisions Astonfly / Canavia. La nuit, les minima SERA (5 km, 1 500 ft) s’appliquent s’ils sont plus stricts.</p>
+    <label for="m_speed">Vitesse de croisière (kt), pour les temps de trajet</label>
+    <input id="m_speed" inputmode="numeric" value="${S.wx.speed}" style="max-width:160px">
+  </details>
+
+  <details class="card set" data-sec="notify"${secOpen('notify')}>
+    <summary><div><h3>Notifications</h3><span class="muted">${S.ast.topic ? 'Sujet ntfy renseigné' : 'Sujet ntfy à renseigner'}</span></div></summary>
+    <p class="muted">Chaque matin avant 8 h, une tâche GitHub envoie via l’app ntfy la prévision Astonfly du lendemain si une période est favorable.</p>
+    <label for="a_topic">Sujet ntfy (identique au secret NTFY_TOPIC sur GitHub)</label>
+    <input id="a_topic" value="${esc(S.ast.topic)}" autocomplete="off" spellcheck="false">
+    <div class="bar"><button data-act="olTest">Envoyer une notification de test</button></div>
+  </details>
+
+  <details class="card set" data-sec="debrief"${secOpen('debrief')}>
+    <summary><div><h3>Débriefs</h3><span class="muted">Checklist de clôture · ${S.checklist.length} élément${S.checklist.length > 1 ? 's' : ''}</span></div></summary>
     <label for="s_ck">Un élément par ligne</label><textarea id="s_ck" rows="5">${esc(S.checklist.join('\n'))}</textarea>
-  </div>
-  <div class="card"><h3>Sauvegarde</h3>
-    <p class="muted" id="persist">Les données restent sur cet appareil. Exporte une sauvegarde de temps en temps.</p>
+    <p class="muted">L’onglet Débriefs est masqué pour le moment ; la trame de chaque client se choisit dans Facturation.</p>
+  </details>
+
+  <details class="card set" data-sec="data"${secOpen('data')}>
+    <summary><div><h3>Données et sauvegarde</h3><span class="muted">${S.flights.length} vols enregistrés sur cet appareil</span></div></summary>
+    <p class="muted">Tout reste dans le navigateur de cet appareil. Exporte une sauvegarde de temps en temps et avant de réinstaller l’app.</p>
     <div class="bar"><button class="pri" data-act="exportJson">Exporter (.json)</button>
-      <label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
-      <button class="danger" data-act="reset">Tout effacer</button></div>
-  </div>
-  <p class="muted">Flight Instructor tools · v17</p>`;
+      <label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer<input type="file" id="importFile" accept="application/json,.json" hidden></label></div>
+    <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
+  </details>
+
+  <p class="muted" style="text-align:center">Flight Instructor tools · v18</p>`;
 }
 
+
 // ---------- Router ----------
-const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, meteo: viewWeather, astonfly: viewAstonfly, canavia: viewCanavia, heures: viewCalc, reglages: viewSettings};
+const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, meteo: viewWeather, astonfly: viewAstonfly, canavia: viewCanavia, tools: viewTools, reglages: viewSettings};
 const HIDDEN_VIEWS = ['vols', 'debriefs']; // hidden for now, kept for later
-function current() { const h = location.hash.slice(1); return VIEWS[h] && !HIDDEN_VIEWS.includes(h) ? h : 'factu'; }
+function current() { const h = location.hash.slice(1) === 'heures' ? 'tools' : location.hash.slice(1); return VIEWS[h] && !HIDDEN_VIEWS.includes(h) ? h : 'factu'; }
 function render() {
   const v = current();
   $('#app').innerHTML = VIEWS[v]();
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   flightPreview();
-  if (v === 'heures') calcRefresh();
+  if (v === 'tools' && ui.tool === 'heures') calcRefresh();
   if (FC_SITES[v] && window.FIT_FORECAST && FIT_FORECAST.dayOutlook && !ol.busy[v] && !ol.error[v] && (!fcCache[v] || fcCache[v].key !== fcKey(v) || Date.now() - fcCache[v].t > 3600000)) loadOutlook(v);
   if (v === 'meteo' && S.wx.sortGeo && !geo.busy && (!myPos || Date.now() - myPos.t > 600000)) locate(true);
   // Refresh weather when opening the page with data older than 10 minutes
@@ -1218,6 +1336,8 @@ const ACT = {
     if (!confirm(`Supprimer ${c.name} ?`)) return; S.clients.splice(i, 1); save(); render();
   },
   wxRefresh() { fetchWx(); },
+  redOn() { redOn(); },
+  redOff() { redOff(); },
   pickMonth(ym) { ui.month = ym; render(); window.scrollTo(0, 0); },
   olRefresh(site) { ol.error[site] = ''; loadOutlook(site); },
   async olTest() {
@@ -1290,6 +1410,14 @@ document.addEventListener('submit', e => {
 });
 
 document.addEventListener('input', e => {
+  if (e.target.id === 'rl_level' || e.target.id === 'rl_full') {
+    S.redLevel = +e.target.value; save();
+    if (red.el) { red.el.style.background = redColor(S.redLevel); redShowControls(); }
+    const v = $('#rlVal'), pv = $('#rlPrev');
+    if (v) v.textContent = S.redLevel + ' %';
+    if (pv) pv.style.background = redColor(S.redLevel);
+    return;
+  }
   if (e.target.id === 'c_meter') { S.calcMeter = e.target.value; save(); calcRefresh(); return; }
   const ci = e.target.dataset.ci2;
   if (ci != null) {
@@ -1331,6 +1459,7 @@ document.addEventListener('change', e => {
     const v = parseClock(t.value);
     if (v != null) { t.value = clock(v); S.calc[+t.dataset.ci2][t.dataset.k] = t.value; save(); calcRefresh(); }
   }
+  if (t.name === 'tool') { ui.tool = t.value; render(); }
   if (t.name === 'olday') { ol.day = +t.value; ol.error = {}; render(); }
   if (t.id === 'a_topic') { S.ast.topic = t.value.trim(); save(); toast('Sujet enregistré'); }
   if (t.name === 'origin') { S.wx.origin = t.value; save(); render(); }
@@ -1351,6 +1480,11 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ci2 != null) { e.preventDefault(); e.target.dispatchEvent(new Event('change', {bubbles: true})); calcNext(e.target); }
 });
+
+document.addEventListener('toggle', e => {
+  const d = e.target;
+  if (d.dataset && d.dataset.sec) { if (d.open) ui.open.add(d.dataset.sec); else ui.open.delete(d.dataset.sec); }
+}, true);
 
 window.addEventListener('hashchange', () => { ui.viewDebrief = ui.editDebrief ? ui.viewDebrief : null; render(); });
 render();
