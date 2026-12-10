@@ -841,12 +841,44 @@ function viewVfr() {
   </div>`;
 }
 
+// ---------- Sort airfields by distance from the device position ----------
+const POSKEY = 'kitfi.pos';
+let myPos = null; // {lat, lon, t}
+try { myPos = JSON.parse(localStorage.getItem(POSKEY)); } catch (e) {}
+const geo = {busy: false, error: ''};
+
+function locate(quiet) {
+  if (!navigator.geolocation) { geo.error = 'Géolocalisation indisponible sur cet appareil.'; render(); return; }
+  if (geo.busy) return;
+  geo.busy = true; geo.error = '';
+  if (!quiet) render();
+  navigator.geolocation.getCurrentPosition(p => {
+    myPos = {lat: p.coords.latitude, lon: p.coords.longitude, t: Date.now()};
+    try { localStorage.setItem(POSKEY, JSON.stringify(myPos)); } catch (e) {}
+    geo.busy = false; S.wx.sortGeo = true; save();
+    if (current() === 'meteo') render();
+  }, err => {
+    geo.busy = false;
+    geo.error = err.code === 1 ? 'Position refusée : autorise la localisation pour cette app dans Chrome.' : 'Position introuvable pour le moment.';
+    if (current() === 'meteo') render();
+  }, {enableHighAccuracy: false, timeout: 15000, maximumAge: 300000});
+}
+
+const distFromMe = id => myPos ? distNm([myPos.lat, myPos.lon], coordsOf(id)) : null;
+
+function sortedStations() {
+  const st = [...S.wx.stations];
+  if (!S.wx.sortGeo || !myPos) return st;
+  // Airfields with unknown coordinates go last, in their manual order
+  return st.sort((a, b) => { const da = distFromMe(a), db = distFromMe(b); return (da == null) - (db == null) || (da || 0) - (db || 0); });
+}
+
 function viewWeather() {
-  const st = S.wx.stations, now = Date.now();
-  const cards = st.map(id => {
-    const m = wxCache.metar[id], t = wxCache.taf[id];
+  const st = S.wx.stations, now = Date.now(), geoOn = S.wx.sortGeo && myPos;
+  const cards = sortedStations().map(id => {
+    const m = wxCache.metar[id], t = wxCache.taf[id], d = geoOn ? distFromMe(id) : null;
     return `<div class="card wx">
-      <div class="top"><h3>${esc(id)}${m && m.cat ? `<span class="cat ${esc(m.cat)}">${esc(m.cat)}</span>` : ''}</h3><span class="muted">${m && m.obs ? esc(ago(Date.parse(m.obs))) : ''}</span></div>
+      <div class="top"><h3>${esc(id)}${m && m.cat ? `<span class="cat ${esc(m.cat)}">${esc(m.cat)}</span>` : ''}</h3><span class="muted nowrap">${d != null ? `<b>${Math.round(d)} NM</b> · ` : geoOn ? 'distance inconnue · ' : ''}${m && m.obs ? esc(ago(Date.parse(m.obs))) : ''}</span></div>
       ${m && m.name ? `<div class="muted">${esc(m.name)}</div>` : ''}
       ${wxCache.t && id !== S.wx.origin ? routeBlock(id, now) : ''}
       <h4>METAR</h4><pre>${m ? esc(m.raw) : 'Pas de METAR disponible'}</pre>
@@ -856,6 +888,12 @@ function viewWeather() {
   return `<div class="top"><h2>Météo</h2><button class="pri" data-act="wxRefresh"${wxState.loading ? ' disabled' : ''}>${wxState.loading ? 'Mise à jour…' : 'Actualiser'}</button></div>
     <form id="wxAdd" class="bar" style="margin-top:4px"><input id="wx_new" placeholder="Code OACI (ex. LFPN)" maxlength="4" autocomplete="off" style="flex:1;text-transform:uppercase" aria-label="Ajouter un aérodrome"><button type="submit">Ajouter</button></form>
     <div class="chips">${st.map((id, i) => `<span class="chip">${esc(id)}<button data-act="wxDel" data-i="${i}" aria-label="Retirer ${esc(id)}">×</button></span>`).join('')}</div>
+    <div class="bar" style="margin-top:0;align-items:center">
+      ${geoOn
+        ? `<button data-act="wxManual">Ordre manuel</button><button data-act="wxGeo"${geo.busy ? ' disabled' : ''}>${geo.busy ? 'Localisation…' : 'Actualiser la position'}</button><span class="muted">Trié par distance · position ${esc(ago(myPos.t))}</span>`
+        : `<button data-act="wxGeo"${geo.busy ? ' disabled' : ''}>${geo.busy ? 'Localisation…' : 'Trier par distance'}</button>`}
+    </div>
+    ${geo.error ? `<p class="warn">${esc(geo.error)}</p>` : ''}
     ${wxState.error ? `<p class="warn">${esc(wxState.error)}</p>` : ''}
     ${wxCache.t ? `<p class="muted">Données reçues ${esc(ago(wxCache.t))} · source CheckWX. À recouper avec les sources officielles avant le vol.</p>` : ''}
     ${S.wx.key ? viewVfr() : ''}
@@ -1009,7 +1047,7 @@ function viewSettings() {
       <label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       <button class="danger" data-act="reset">Tout effacer</button></div>
   </div>
-  <p class="muted">Flight Instructor tools · v9</p>`;
+  <p class="muted">Flight Instructor tools · v10</p>`;
 }
 
 // ---------- Router ----------
@@ -1022,6 +1060,7 @@ function render() {
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   flightPreview();
   if (v === 'heures') calcRefresh();
+  if (v === 'meteo' && S.wx.sortGeo && !geo.busy && (!myPos || Date.now() - myPos.t > 600000)) locate(true);
   // Refresh weather when opening the page with data older than 10 minutes
   if (v === 'meteo' && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 600000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) fetchWx();
 }
@@ -1056,6 +1095,8 @@ const ACT = {
     if (!confirm(`Supprimer ${c.name} ?`)) return; S.clients.splice(i, 1); save(); render();
   },
   wxRefresh() { fetchWx(); },
+  wxGeo() { locate(false); },
+  wxManual() { S.wx.sortGeo = false; save(); render(); },
   calcAdd() { S.calc.push({a: '', t: '', l: '', b: ''}); save(); render(); const l = document.querySelectorAll('[data-ci2]'); l[l.length - 4].focus(); },
   calcDel(i) { S.calc.splice(i, 1); if (!S.calc.length) S.calc.push({a: '', t: '', l: '', b: ''}); save(); render(); },
   calcClear() { if (!confirm('Effacer toutes les lignes ?')) return; S.calc = [{a: '', t: '', l: '', b: ''}]; save(); render(); },
