@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Kit FI</title>
+<title>Flight Instructor tools</title>
+<meta name="apple-mobile-web-app-title" content="FI tools">
 <meta name="theme-color" content="#10181f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -38,17 +39,17 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 <body>
 
 <style>
-nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:600}
-nav.tabs a svg{width:22px;height:22px}nav.tabs a.on{color:var(--acc)}
+nav.tabs a[hidden]{display:none}nav.tabs a svg{width:22px;height:22px}nav.tabs a.on{color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 </style>
 <main id="app"><p class="muted">Chargement…</p></main>
 <nav class="tabs" id="tabs">
-  <a href="#vols" data-v="vols"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-20-6 4 6-4 6z"/></svg>Vols</a>
-  <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Factu</a>
-  <a href="#debriefs" data-v="debriefs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Débriefs</a>
+  <a href="#vols" data-v="vols" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-20-6 4 6-4 6z"/></svg>Vols</a>
+  <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Facturation</a>
+  <a href="#debriefs" data-v="debriefs" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Débriefs</a>
   <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg>Météo</a>
   <a href="#heures" data-v="heures"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Heures</a>
   <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Réglages</a>
@@ -87,10 +88,14 @@ pre.out{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace
 ul.fx{margin:6px 0 0;padding-left:18px;font-size:14px}ul.fx li{margin:2px 0}
 .mins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .imp{padding:10px 12px;margin:8px 0}.imp.off{opacity:.6}.imp .row{margin-top:4px}
-.crow{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 64px 44px;gap:8px;align-items:center;margin:6px 0}
-.crow input{text-align:center;font-variant-numeric:tabular-nums}.crow .d{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.crow .n{color:var(--mute);font-size:13px;text-align:right}.crow button{padding:0;min-width:44px;color:var(--mute)}
-.chead{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 64px 44px;gap:8px;font-size:13px;color:var(--mute)}
+.crow{border-top:1px solid var(--line);padding:10px 0}.crow:first-of-type{border-top:0}
+.crow .g4,.chead{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.crow input{text-align:center;font-variant-numeric:tabular-nums;padding:10px 4px}
+.chead{font-size:12px;color:var(--mute);text-align:center;margin-bottom:4px}
+.crow .meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:14px}
+.crow .meta b{font-variant-numeric:tabular-nums}.crow button{padding:0 10px;min-height:36px;color:var(--mute)}
+.sub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:6px}
+.sub div{font-variant-numeric:tabular-nums}.sub b{font-size:22px}
 .ctot{font-size:clamp(40px,12vw,60px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .chip button{min-height:32px;padding:2px 10px;border:0;background:none;color:var(--mute)}
 </style>
@@ -169,7 +174,7 @@ function defaults() {
       {id: 'astonfly', name: 'Astonfly', ...ASTONFLY_TIERS, rate: 0, briefH: 0, briefPct: 0, vat: 20, template: 'standard'},
       {id: 'capaero', name: 'Cap Aéro', mode: 'hourly', rate: 0, briefH: 0, briefPct: 0, vat: 20, template: 'standard'}
     ],
-    flights: [], debriefs: [], calc: [{a: '', b: ''}, {a: '', b: ''}, {a: '', b: ''}],
+    flights: [], debriefs: [], calc: [{a: '', t: '', l: '', b: ''}],
     wx: {stations: ['LFPN', 'LFPV', 'LFPO', 'GCXO', 'GCTS'], key: '', min: {vis: 5000, ceil: 1500, gust: 25}, origin: 'LFPN', speed: 100},
     checklist: ['Débrief saisi dans Flightlogger', 'Heures reportées au carnet de vol',
       'État de l’avion et remarques transmis', 'Prochain objectif fixé avec l’élève']
@@ -179,7 +184,7 @@ function defaults() {
 function migrate(s) {
   if (!s.wx) s.wx = {stations: ['LFPN', 'LFPV', 'LFPO', 'GCXO', 'GCTS'], key: ''};
   if (!s.wx.min) s.wx.min = {vis: 5000, ceil: 1500, gust: 25};
-  if (!Array.isArray(s.calc) || !s.calc.length) s.calc = [{a: '', b: ''}, {a: '', b: ''}, {a: '', b: ''}];
+  if (!Array.isArray(s.calc) || !s.calc.length) s.calc = [{a: '', t: '', l: '', b: ''}];
   if (!s.wx.origin) s.wx.origin = 'LFPN';
   if (!s.wx.speed) s.wx.speed = 100;
   for (const c of s.clients) {
@@ -440,7 +445,7 @@ function viewBilling() {
   const cards = groups.map((g, i) => `<div class="card">
       <div class="top"><h3>${esc(g.c.name)}</h3><span class="muted">${g.t.n} vol${g.t.n > 1 ? 's' : ''}</span></div>
       ${g.c.mode !== 'tiers' && !g.c.rate ? '<p class="warn">Taux horaire à renseigner dans Réglages</p>' : ''}
-      ${g.t.noTier ? `<p class="warn">${g.t.noTier} vol${g.t.noTier > 1 ? 's' : ''} sans bloc : à corriger dans Vols</p>` : ''}
+      ${g.t.noTier ? `<p class="warn">${g.t.noTier} vol${g.t.noTier > 1 ? 's' : ''} sans bloc</p>` : ''}
       <div class="big">${eur(g.t.ht)} <span class="muted" style="font-size:15px;font-weight:600">HT</span></div>
       <table class="sum">
         ${g.c.mode === 'tiers'
@@ -873,48 +878,96 @@ function parseClock(v) {
 }
 const clock = min => pad(Math.floor(min / 60)) + ':' + pad(min % 60);
 const hhmm = min => pad(Math.floor(min / 60)) + ':' + pad(min % 60);
-// Duration from start to end; an end earlier than the start means the flight crossed midnight
-function rowDur(r) {
-  const a = parseClock(r.a), b = parseClock(r.b);
+// Interval between two clock times; an end earlier than the start means midnight was crossed
+function span(x, y) {
+  const a = parseClock(x), b = parseClock(y);
   return a == null || b == null ? null : (b - a + 1440) % 1440;
 }
-const calcTotal = () => S.calc.reduce((s, r) => s + (rowDur(r) || 0), 0);
+// Block = block off → block on; flight = takeoff → landing, only when both are given
+const rowDur = r => span(r.a, r.b);
+const rowFlight = r => span(r.t, r.l);
+const calcTotal = () => S.calc.reduce((x, r) => x + (rowDur(r) || 0), 0);
+const flightTotal = () => S.calc.reduce((x, r) => x + (rowFlight(r) || 0), 0);
+
+// Engine meter: "1234.5", "1234,5" (decimal hours) or "1234:30" (hours:minutes); returns minutes or null
+function parseMeter(v) {
+  const t = String(v || '').trim();
+  let m = t.match(/^(\d+)\s*[:h]\s*(\d{1,2})$/);
+  if (m) return +m[1] * 60 + +m[2];
+  m = t.match(/^\d+([.,]\d+)?$/);
+  return m ? Math.round(parseFloat(t.replace(',', '.')) * 60) : null;
+}
+function meterText(min, like) {
+  const h = min / 60, decs = (String(like).match(/[.,](\d+)$/) || ['', '00'])[1].length;
+  const decTxt = h.toLocaleString('fr-FR', {minimumFractionDigits: Math.max(decs, 1), maximumFractionDigits: Math.max(decs, 2), useGrouping: false});
+  return /[:h]/.test(like) ? [hhmm(min), `${decTxt} h`] : [`${decTxt} h`, hhmm(min)];
+}
+
+function calcSummary() {
+  const blk = calcTotal(), fl = flightTotal(), withFlight = S.calc.some(r => rowFlight(r) != null);
+  const m0 = parseMeter(S.calcMeter);
+  const taxi = S.calc.reduce((x, r) => { const d = rowDur(r), f = rowFlight(r); return d != null && f != null ? x + Math.max(0, d - f) : x; }, 0);
+  return {blk, fl, taxi, withFlight, n: S.calc.filter(r => rowDur(r) != null).length,
+    meter: m0 == null ? null : meterText(m0 + blk, S.calcMeter)};
+}
 
 function viewCalc() {
-  const tot = calcTotal();
+  const x = calcSummary();
   return `<div class="top"><h2>Heures</h2><button data-act="calcCopy">Copier</button></div>
   <div class="card">
-    <div class="muted">Total</div>
-    <div class="ctot" id="cTot">${hhmm(tot)}</div>
-    <div class="muted" id="cDec">${dec(tot / 60)} h en décimal · ${S.calc.filter(r => rowDur(r) != null).length} ligne(s)</div>
+    <label for="c_meter" style="margin-top:0">Compteur moteur avant vol (facultatif)</label>
+    <input id="c_meter" value="${esc(S.calcMeter || '')}" placeholder="1234,5 ou 1234:30" inputmode="decimal" autocomplete="off">
   </div>
   <div class="card">
-    <div class="chead"><span></span><span>Début</span><span>Fin</span><span class="right">Durée</span><span></span></div>
-    ${S.calc.map((r, i) => { const d = rowDur(r); return `<div class="crow">
-      <span class="n">${i + 1}</span>
-      <input data-ci2="${i}" data-k="a" value="${esc(r.a)}" placeholder="08:30" inputmode="numeric" autocomplete="off" aria-label="Début ligne ${i + 1}">
-      <input data-ci2="${i}" data-k="b" value="${esc(r.b)}" placeholder="09:45" inputmode="numeric" autocomplete="off" aria-label="Fin ligne ${i + 1}">
-      <span class="d" id="cd${i}">${d == null ? '—' : hhmm(d)}</span>
-      <button data-act="calcDel" data-i="${i}" aria-label="Supprimer la ligne ${i + 1}">×</button></div>`; }).join('')}
+    <div class="muted">Total bloc</div>
+    <div class="ctot" id="cTot">${hhmm(x.blk)}</div>
+    <div class="muted" id="cDec">${dec(x.blk / 60)} h en décimal · ${x.n} ligne(s)</div>
+    <div class="sub" id="cFl"${x.withFlight ? '' : ' hidden'}><div><span class="muted">Temps de vol</span><br><b>${hhmm(x.fl)}</b></div><div><span class="muted">Roulage</span><br><b>${hhmm(x.taxi)}</b></div></div>
+  </div>
+  <div class="card">
+    <div class="chead"><span>Bloc off</span><span>Décollage</span><span>Atterrissage</span><span>Bloc on</span></div>
+    ${S.calc.map((r, i) => `<div class="crow">
+      <div class="g4">
+        ${[['a', 'Bloc off'], ['t', 'Décollage'], ['l', 'Atterrissage'], ['b', 'Bloc on']].map(([k, lbl]) =>
+          `<input data-ci2="${i}" data-k="${k}" value="${esc(r[k] || '')}" placeholder="--:--" inputmode="numeric" autocomplete="off" aria-label="${lbl} ligne ${i + 1}">`).join('')}
+      </div>
+      <div class="meta"><span class="muted">${i + 1}.</span><span id="cd${i}" style="flex:1"></span><button data-act="calcDel" data-i="${i}" aria-label="Supprimer la ligne ${i + 1}">×</button></div>
+    </div>`).join('')}
     <div class="bar"><button class="pri" data-act="calcAdd">+ Ligne</button><button class="danger" data-act="calcClear">Tout effacer</button></div>
-    <p class="muted" style="margin:10px 0 0">Saisie rapide : 0832 ou 8:32. Après 4 chiffres, le curseur passe au champ suivant. Une fin plus tôt que le début compte comme un passage de minuit.</p>
+    <p class="muted" style="margin:10px 0 0">Saisie rapide : 0832 ou 8:32 ; après 4 chiffres le curseur passe au champ suivant. Décollage et atterrissage sont facultatifs : sans eux, seul le bloc est compté. Une heure plus tôt que la précédente compte comme un passage de minuit.</p>
+  </div>
+  <div class="card" id="cMeterOut"${x.meter ? '' : ' hidden'}>
+    <div class="muted">Compteur moteur après vol</div>
+    <div class="ctot" id="cMeter" style="font-size:clamp(30px,9vw,44px)">${esc(x.meter ? x.meter[0] : '')}</div>
+    <div class="muted" id="cMeterAlt">${esc(x.meter ? `soit ${x.meter[1]} · compteur avant + total bloc (${hhmm(x.blk)})` : '')}</div>
   </div>`;
 }
 
 function calcRefresh() {
-  const tot = calcTotal();
-  $('#cTot').textContent = hhmm(tot);
-  $('#cDec').textContent = `${dec(tot / 60)} h en décimal · ${S.calc.filter(r => rowDur(r) != null).length} ligne(s)`;
-  S.calc.forEach((r, i) => { const el = $('#cd' + i), d = rowDur(r); if (el) el.textContent = d == null ? '—' : hhmm(d); });
+  const x = calcSummary();
+  $('#cTot').textContent = hhmm(x.blk);
+  $('#cDec').textContent = `${dec(x.blk / 60)} h en décimal · ${x.n} ligne(s)`;
+  const fl = $('#cFl');
+  fl.hidden = !x.withFlight;
+  fl.querySelectorAll('b')[0].textContent = hhmm(x.fl);
+  fl.querySelectorAll('b')[1].textContent = hhmm(x.taxi);
+  $('#cMeterOut').hidden = !x.meter;
+  $('#cMeter').textContent = x.meter ? x.meter[0] : '';
+  $('#cMeterAlt').textContent = x.meter ? `soit ${x.meter[1]} · compteur avant + total bloc (${hhmm(x.blk)})` : '';
+  S.calc.forEach((r, i) => {
+    const el = $('#cd' + i); if (!el) return;
+    const d = rowDur(r), f = rowFlight(r);
+    el.innerHTML = d == null ? '<span class="muted">Bloc —</span>' : `Bloc <b>${hhmm(d)}</b>${f != null ? ` · Vol <b>${hhmm(f)}</b>` : ''}`;
+  });
 }
 
 // Moves focus to the next time field, adding a row after the last one
 function calcNext(el) {
   const all = [...document.querySelectorAll('[data-ci2]')], i = all.indexOf(el);
   if (i < all.length - 1) { all[i + 1].focus(); all[i + 1].select(); return; }
-  S.calc.push({a: '', b: ''}); save(); render();
+  S.calc.push({a: '', t: '', l: '', b: ''}); save(); render();
   const again = document.querySelectorAll('[data-ci2]');
-  again[again.length - 2].focus();
+  again[again.length - 4].focus();
 }
 
 function viewSettings() {
@@ -956,17 +1009,19 @@ function viewSettings() {
       <label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       <button class="danger" data-act="reset">Tout effacer</button></div>
   </div>
-  <p class="muted">Kit FI · v7</p>`;
+  <p class="muted">Flight Instructor tools · v9</p>`;
 }
 
 // ---------- Router ----------
 const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, meteo: viewWeather, heures: viewCalc, reglages: viewSettings};
-function current() { const h = location.hash.slice(1); return VIEWS[h] ? h : 'vols'; }
+const HIDDEN_VIEWS = ['vols', 'debriefs']; // hidden for now, kept for later
+function current() { const h = location.hash.slice(1); return VIEWS[h] && !HIDDEN_VIEWS.includes(h) ? h : 'factu'; }
 function render() {
   const v = current();
   $('#app').innerHTML = VIEWS[v]();
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   flightPreview();
+  if (v === 'heures') calcRefresh();
   // Refresh weather when opening the page with data older than 10 minutes
   if (v === 'meteo' && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 600000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) fetchWx();
 }
@@ -1001,10 +1056,13 @@ const ACT = {
     if (!confirm(`Supprimer ${c.name} ?`)) return; S.clients.splice(i, 1); save(); render();
   },
   wxRefresh() { fetchWx(); },
-  calcAdd() { S.calc.push({a: '', b: ''}); save(); render(); const l = document.querySelectorAll('[data-ci2]'); l[l.length - 2].focus(); },
-  calcDel(i) { S.calc.splice(i, 1); if (!S.calc.length) S.calc.push({a: '', b: ''}); save(); render(); },
-  calcClear() { if (!confirm('Effacer toutes les lignes ?')) return; S.calc = [{a: '', b: ''}, {a: '', b: ''}, {a: '', b: ''}]; save(); render(); },
-  calcCopy() { copyText(hhmm(calcTotal())); },
+  calcAdd() { S.calc.push({a: '', t: '', l: '', b: ''}); save(); render(); const l = document.querySelectorAll('[data-ci2]'); l[l.length - 4].focus(); },
+  calcDel(i) { S.calc.splice(i, 1); if (!S.calc.length) S.calc.push({a: '', t: '', l: '', b: ''}); save(); render(); },
+  calcClear() { if (!confirm('Effacer toutes les lignes ?')) return; S.calc = [{a: '', t: '', l: '', b: ''}]; save(); render(); },
+  calcCopy() {
+    const x = calcSummary();
+    copyText([`Bloc ${hhmm(x.blk)}`, x.withFlight && `Vol ${hhmm(x.fl)}`, x.meter && `Compteur ${x.meter[0]}`].filter(Boolean).join(' · '));
+  },
   impCancel() { ui.imp = null; render(); },
   impAll() {
     const vis = impVisible().filter(([r]) => !r.dup), all = vis.every(([r]) => r.sel);
@@ -1020,7 +1078,7 @@ const ACT = {
     toast(`${sel.length} vol${sel.length > 1 ? 's' : ''} importé${sel.length > 1 ? 's' : ''}`);
   },
   wxDel(i) { S.wx.stations.splice(i, 1); save(); render(); },
-  exportJson() { download(`kit-fi-sauvegarde-${today()}.json`, JSON.stringify(S, null, 2), 'application/json'); },
+  exportJson() { download(`fi-tools-sauvegarde-${today()}.json`, JSON.stringify(S, null, 2), 'application/json'); },
   reset() { if (!confirm('Effacer toutes les données de cet appareil ?')) return; S = defaults(); save(); render(); toast('Données effacées'); }
 };
 
@@ -1058,6 +1116,7 @@ document.addEventListener('submit', e => {
 });
 
 document.addEventListener('input', e => {
+  if (e.target.id === 'c_meter') { S.calcMeter = e.target.value; save(); calcRefresh(); return; }
   const ci = e.target.dataset.ci2;
   if (ci != null) {
     S.calc[+ci][e.target.dataset.k] = e.target.value; save(); calcRefresh();
