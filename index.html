@@ -38,7 +38,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 <body>
 
 <style>
-nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;color:var(--mute);text-decoration:none;font-size:13px;font-weight:600}
 nav.tabs a svg{width:22px;height:22px}nav.tabs a.on{color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
@@ -49,6 +49,7 @@ nav.tabs a svg{width:22px;height:22px}nav.tabs a.on{color:var(--acc)}
   <a href="#vols" data-v="vols"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-20-6 4 6-4 6z"/></svg>Vols</a>
   <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Facturation</a>
   <a href="#debriefs" data-v="debriefs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Débriefs</a>
+  <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg>Météo</a>
   <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Réglages</a>
 </nav>
 <div class="toast" id="toast"></div>
@@ -69,6 +70,13 @@ table.sum{width:100%;border-collapse:collapse;font-size:15px}table.sum td{paddin
 .seg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:1px}
 pre.out{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
 .cl{border-top:1px solid var(--line);padding-top:6px;margin-top:10px}
+.wx pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:6px 0 0;overflow-wrap:anywhere}
+.wx h4{margin:12px 0 0;font-size:13px;color:var(--mute);font-weight:600}
+.cat{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:6px;color:#fff;margin-left:6px}
+.cat.VFR{background:#1f8a4c}.cat.MVFR{background:#2463c9}.cat.IFR{background:#c62828}.cat.LIFR{background:#a1269c}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 4px 4px 12px;font-weight:700;font-size:14px}
+.chip button{min-height:32px;padding:2px 10px;border:0;background:none;color:var(--mute)}
 </style>
 
 <script>
@@ -146,12 +154,14 @@ function defaults() {
       {id: 'capaero', name: 'Cap Aéro', mode: 'hourly', rate: 0, briefH: 0, briefPct: 0, vat: 20, template: 'standard'}
     ],
     flights: [], debriefs: [],
+    wx: {stations: ['LFPN', 'LFPV', 'LFPO', 'GCXO', 'GCTS'], key: ''},
     checklist: ['Débrief saisi dans Flightlogger', 'Heures reportées au carnet de vol',
       'État de l’avion et remarques transmis', 'Prochain objectif fixé avec l’élève']
   };
 }
 // Brings data saved by older versions up to date
 function migrate(s) {
+  if (!s.wx) s.wx = {stations: ['LFPN', 'LFPV', 'LFPO', 'GCXO', 'GCTS'], key: ''};
   for (const c of s.clients) {
     if (!c.mode) c.mode = 'hourly';
     if (c.id === 'astonfly' && !c.tiers && !c.rate) Object.assign(c, ASTONFLY_TIERS, {vat: 20});
@@ -436,6 +446,73 @@ function viewDebriefs() {
     || '<div class="card muted">Aucun débrief. Crée-en un ici, ou depuis un vol avec le bouton « Débrief ».</div>'}`;
 }
 
+// ---------- Weather (CheckWX: browser-friendly, free key) ----------
+const WXKEY = 'kitfi.wxcache';
+let wxCache = {t: 0, metar: {}, taf: {}};
+try { wxCache = JSON.parse(localStorage.getItem(WXKEY)) || wxCache; } catch (e) {}
+const wxState = {loading: false, error: '', lastTry: 0};
+
+// Puts each TAF change group on its own line
+const fmtTaf = raw => String(raw || '').replace(/\s+(?=FM\d{6}|BECMG\s|TEMPO\s|PROB\d{2}\s)/g, '\n  ').replace(/(PROB\d{2})\n\s+TEMPO/g, '$1 TEMPO');
+
+const ago = ms => {
+  const m = Math.round((Date.now() - ms) / 60000);
+  return m < 1 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : `il y a ${Math.floor(m / 60)} h ${pad(m % 60)}`;
+};
+
+async function fetchWx() {
+  if (!S.wx.key) { wxState.error = 'Ajoute ta clé CheckWX dans Réglages.'; render(); return; }
+  if (!S.wx.stations.length) return;
+  wxState.loading = true; wxState.error = ''; wxState.lastTry = Date.now(); render();
+  try {
+    const ids = S.wx.stations.join(','), headers = {'X-API-Key': S.wx.key};
+    const [rm, rt] = await Promise.all([
+      fetch(`https://api.checkwx.com/metar/${ids}/decoded`, {headers}),
+      fetch(`https://api.checkwx.com/taf/${ids}/decoded`, {headers})
+    ]);
+    if (!rm.ok || !rt.ok) {
+      const st = rm.ok ? rt.status : rm.status;
+      throw new Error(st === 401 || st === 403 ? 'Clé CheckWX refusée' : 'Erreur CheckWX ' + st);
+    }
+    const [jm, jt] = await Promise.all([rm.json(), rt.json()]);
+    const metar = {}, taf = {};
+    for (const d of jm.data || []) {
+      if (typeof d === 'string') { metar[d.split(' ').find(w => /^[A-Z]{4}$/.test(w) && w !== 'METAR' && w !== 'SPECI')] = {raw: d}; continue; }
+      metar[d.icao] = {raw: d.raw_text, cat: d.flight_category || '', obs: d.observed || '', name: (d.station || {}).name || ''};
+    }
+    for (const d of jt.data || []) {
+      if (typeof d === 'string') { const w = d.split(' ').filter(x => /^[A-Z]{4}$/.test(x) && !['TAF', 'AMD', 'COR'].includes(x)); if (w[0]) taf[w[0]] = d; continue; }
+      taf[d.icao] = d.raw_text;
+    }
+    wxCache = {t: Date.now(), metar, taf};
+    try { localStorage.setItem(WXKEY, JSON.stringify(wxCache)); } catch (e) {}
+  } catch (e) {
+    wxState.error = e.message === 'Failed to fetch' ? 'Pas de réseau : affichage des dernières données reçues.' : e.message;
+  }
+  wxState.loading = false;
+  if (current() === 'meteo') render();
+}
+
+function viewWeather() {
+  const st = S.wx.stations;
+  const cards = st.map(id => {
+    const m = wxCache.metar[id], t = wxCache.taf[id];
+    return `<div class="card wx">
+      <div class="top"><h3>${esc(id)}${m && m.cat ? `<span class="cat ${esc(m.cat)}">${esc(m.cat)}</span>` : ''}</h3><span class="muted">${m && m.obs ? esc(ago(Date.parse(m.obs))) : ''}</span></div>
+      ${m && m.name ? `<div class="muted">${esc(m.name)}</div>` : ''}
+      <h4>METAR</h4><pre>${m ? esc(m.raw) : 'Pas de METAR disponible'}</pre>
+      <h4>TAF</h4><pre>${t ? esc(fmtTaf(t)) : 'Pas de TAF disponible'}</pre>
+    </div>`;
+  }).join('');
+  return `<div class="top"><h2>Météo</h2><button class="pri" data-act="wxRefresh"${wxState.loading ? ' disabled' : ''}>${wxState.loading ? 'Mise à jour…' : 'Actualiser'}</button></div>
+    <form id="wxAdd" class="bar" style="margin-top:4px"><input id="wx_new" placeholder="Code OACI (ex. LFPN)" maxlength="4" autocomplete="off" style="flex:1;text-transform:uppercase" aria-label="Ajouter un aérodrome"><button type="submit">Ajouter</button></form>
+    <div class="chips">${st.map((id, i) => `<span class="chip">${esc(id)}<button data-act="wxDel" data-i="${i}" aria-label="Retirer ${esc(id)}">×</button></span>`).join('')}</div>
+    ${wxState.error ? `<p class="warn">${esc(wxState.error)}</p>` : ''}
+    ${wxCache.t ? `<p class="muted">Données reçues ${esc(ago(wxCache.t))} · source CheckWX. À recouper avec les sources officielles avant le vol.</p>` : ''}
+    ${S.wx.key ? '' : `<div class="card"><b>Clé CheckWX nécessaire.</b> <span class="muted">Crée une clé gratuite sur <a href="https://www.checkwxapi.com" target="_blank" rel="noopener">checkwxapi.com</a>, puis colle-la dans Réglages.</span></div>`}
+    ${cards || '<div class="card muted">Ajoute un aérodrome avec son code OACI.</div>'}`;
+}
+
 function viewSettings() {
   return `<div class="top"><h2>Réglages</h2></div>
   <div class="card"><h3>Clients et règles de facturation</h3>
@@ -462,6 +539,10 @@ function viewSettings() {
     </div>`).join('')}
     <div class="bar"><button data-act="addClient">+ Client</button></div>
   </div>
+  <div class="card"><h3>Météo</h3>
+    <label for="s_wxkey">Clé API CheckWX (gratuite sur checkwxapi.com)</label>
+    <input id="s_wxkey" value="${esc(S.wx.key)}" autocomplete="off" spellcheck="false">
+  </div>
   <div class="card"><h3>Checklist de clôture</h3>
     <label for="s_ck">Un élément par ligne</label><textarea id="s_ck" rows="5">${esc(S.checklist.join('\n'))}</textarea>
   </div>
@@ -471,17 +552,19 @@ function viewSettings() {
       <label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       <button class="danger" data-act="reset">Tout effacer</button></div>
   </div>
-  <p class="muted">Kit FI · v2</p>`;
+  <p class="muted">Kit FI · v3</p>`;
 }
 
 // ---------- Router ----------
-const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, reglages: viewSettings};
+const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, meteo: viewWeather, reglages: viewSettings};
 function current() { const h = location.hash.slice(1); return VIEWS[h] ? h : 'vols'; }
 function render() {
   const v = current();
   $('#app').innerHTML = VIEWS[v]();
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   flightPreview();
+  // Refresh weather when opening the page with data older than 10 minutes
+  if (v === 'meteo' && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 600000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) fetchWx();
 }
 function go(v) { if (current() === v) render(); else location.hash = v; window.scrollTo(0, 0); }
 
@@ -513,6 +596,8 @@ const ACT = {
     if (S.flights.some(f => f.clientId === c.id) || S.debriefs.some(d => d.clientId === c.id)) { toast('Ce client a des vols ou débriefs'); return; }
     if (!confirm(`Supprimer ${c.name} ?`)) return; S.clients.splice(i, 1); save(); render();
   },
+  wxRefresh() { fetchWx(); },
+  wxDel(i) { S.wx.stations.splice(i, 1); save(); render(); },
   exportJson() { download(`kit-fi-sauvegarde-${today()}.json`, JSON.stringify(S, null, 2), 'application/json'); },
   reset() { if (!confirm('Effacer toutes les données de cet appareil ?')) return; S = defaults(); save(); render(); toast('Données effacées'); }
 };
@@ -535,6 +620,13 @@ document.addEventListener('submit', e => {
       reg: v.get('reg').trim().toUpperCase(), type: v.get('type').trim(), durMin: min, returnLeg: !!v.get('returnLeg'), tier: v.get('tier') || null, note: v.get('note')};
     if (f.id) S.flights = S.flights.map(x => x.id === f.id ? f : x); else { f.id = uid(); S.flights.push(f); }
     ui.editFlight = null; save(); render(); toast('Vol enregistré');
+  }
+  if (e.target.id === 'wxAdd') {
+    const id = $('#wx_new').value.trim().toUpperCase();
+    if (!/^[A-Z]{4}$/.test(id)) { toast('Code OACI à 4 lettres'); return; }
+    if (!S.wx.stations.includes(id)) { S.wx.stations.push(id); save(); }
+    fetchWx(); render();
+    return;
   }
   if (e.target.id === 'debriefForm') {
     const d = readDebriefForm();
@@ -564,6 +656,7 @@ document.addEventListener('change', e => {
     else { const n = parseFloat(t.value.replace(',', '.')); c[k] = isNaN(n) ? 0 : n; }
     save(); toast('Enregistré');
   }
+  if (t.id === 's_wxkey') { S.wx.key = t.value.trim(); wxCache.t = 0; save(); toast('Clé enregistrée'); }
   if (t.id === 's_ck') { S.checklist = t.value.split('\n').map(s => s.trim()).filter(Boolean); save(); toast('Checklist enregistrée'); }
   if (t.id === 'importFile' && t.files[0]) {
     t.files[0].text().then(txt => {
