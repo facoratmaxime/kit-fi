@@ -51,11 +51,13 @@ nav.tabs a[hidden]{display:none}nav.tabs a svg{width:22px;height:22px;flex:none}
 .clocks{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--ink);color:var(--bg);padding:max(6px,env(safe-area-inset-top)) 8px 6px;text-align:center}
 .clocks div{min-width:0}.clocks small{display:block;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .clocks b{font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.clocks .nt{display:block;font-size:12px;font-variant-numeric:tabular-nums;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clocks .nt.on{color:#ffb26b;opacity:1}
 </style>
 <div class="clocks" aria-label="Heures">
-  <div><small>UTC</small><b id="clkUtc">--:--</b></div>
-  <div><small id="clkCnyL">Canaries</small><b id="clkCny">--:--</b></div>
-  <div><small id="clkParL">Paris</small><b id="clkPar">--:--</b></div>
+  <div><small>UTC</small><b id="clkUtc">--:--</b><span class="nt">Nuit aéro</span></div>
+  <div><small id="clkCnyL">Canaries</small><b id="clkCny">--:--</b><span class="nt" id="ntCny"></span></div>
+  <div><small id="clkParL">Paris</small><b id="clkPar">--:--</b><span class="nt" id="ntPar"></span></div>
 </div>
 <main id="app"><p class="muted">Chargement…</p></main>
 <nav class="tabs" id="tabs">
@@ -1164,7 +1166,7 @@ function viewSettings() {
       <label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
       <button class="danger" data-act="reset">Tout effacer</button></div>
   </div>
-  <p class="muted">Flight Instructor tools · v15</p>`;
+  <p class="muted">Flight Instructor tools · v16</p>`;
 }
 
 // ---------- Router ----------
@@ -1366,8 +1368,29 @@ function tickClocks() {
     $('#clkParL').textContent = `Paris (${tzOffset('Europe/Paris')})`;
   } catch (e) {}
 }
-tickClocks();
-setInterval(tickClocks, 5000);
+// Aeronautical night (SERA): from the end of evening civil twilight to the beginning of morning civil twilight.
+// Shows the next change at GCLB and LFPN with the time left (hh:mm), in local time.
+const NIGHT_SITES = [{el: 'ntCny', lat: 27.7825, lon: -15.5072, tz: 'Atlantic/Canary'}, {el: 'ntPar', lat: 48.7519, lon: 2.1061, tz: 'Europe/Paris'}];
+function tickNight() {
+  const F = window.FIT_FORECAST;
+  if (!F || !F.civilTwilight) return;
+  const now = Date.now();
+  for (const x of NIGHT_SITES) {
+    const el = $('#' + x.el);
+    if (!el) continue;
+    const d = F.localDate(now, x.tz), tw = F.civilTwilight(x.lat, x.lon, d);
+    let label, at;
+    if (now < tw.dawn) { label = 'jour'; at = tw.dawn; }
+    else if (now < tw.dusk) { label = 'nuit'; at = tw.dusk; }
+    else { label = 'jour'; at = F.civilTwilight(x.lat, x.lon, F.addDays(d, 1)).dawn; }
+    const left = Math.max(0, Math.floor((at - now) / 60000));
+    el.textContent = `${label} ${F.localHm(at, x.tz)} · ${hhmm(left)}`;
+    el.title = label === 'nuit' ? 'Début de la nuit aéronautique (fin du crépuscule civil) et temps restant' : 'Fin de la nuit aéronautique (début du crépuscule civil) et temps restant';
+    el.classList.toggle('on', label === 'jour'); // highlighted while it is night
+  }
+}
+tickClocks(); tickNight();
+setInterval(() => { tickClocks(); tickNight(); }, 5000);
 
 // Ask the browser not to evict local data, and register the offline cache
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
