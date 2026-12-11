@@ -1253,6 +1253,45 @@ const FC_SITES = {
     kinds: ['morning', 'afternoon', 'night'],
     circuitVis: 5000, circuitRule: 'Espagne, espace G sous 3 000 ft AMSL : visi en vol ≥ 5 km (la réduction à 1 500 m n’y est pas ouverte aux vols d’instruction sans autorisation)'}
 };
+// ---------- Weather API cache: one download serves every day, base and setting; the last copy is used offline ----------
+const API_CACHE = 'kitfi-api-v1', API_TTL = 3600e3;
+let apiForceUntil = 0; // "Actualiser" asks for a new download (the last copy still serves offline)
+async function apiFetch(url, maxAge = Date.now() < apiForceUntil ? 0 : API_TTL) {
+  let c = null, hit = null;
+  try { c = await caches.open(API_CACHE); hit = await c.match(url); } catch (e) {}
+  const age = hit ? Date.now() - (+hit.headers.get('x-fit-time') || 0) : Infinity;
+  if (hit && age < maxAge) return hit;
+  if (hit && navigator.onLine === false) return hit;
+  try {
+    const r = await fetch(url);
+    if (r.ok && c && r.clone) {
+      const body = await r.clone().text();
+      try { await c.put(url, new Response(body, {headers: {'content-type': 'application/json', 'x-fit-time': String(Date.now())}})); } catch (e) {}
+    }
+    if (r.ok || !hit) return r;
+  } catch (e) { if (!hit) throw e; }
+  return hit;
+}
+// Fetch function for the forecast engine that also notes the age of the oldest data used
+function trackedFetch() {
+  const times = [];
+  const fn = u => apiFetch(u).then(r => { times.push(+r.headers.get('x-fit-time') || Date.now()); return r; });
+  return {fn, dataTime: () => (times.length ? Math.min(...times) : Date.now())};
+}
+// Background download while online, so both bases stay available offline (at most every 3 h)
+async function prefetchWeather() {
+  if (navigator.onLine === false || !window.FIT_FORECAST || !FIT_FORECAST.dayOutlook) return;
+  let last = 0;
+  try { last = +localStorage.getItem('kitfi.prefetch') || 0; } catch (e) {}
+  if (Date.now() - last < 3 * 3600e3) return;
+  try { localStorage.setItem('kitfi.prefetch', String(Date.now())); } catch (e) {}
+  for (const site of Object.keys(FC_SITES)) {
+    if (current() === 'previsions' && ui.fcSite === site) continue;
+    await loadOutlook(site, true).catch(() => {});
+    await loadIfr(site, true).catch(() => {});
+  }
+}
+
 const OUTKEY = 'kitfi.outlook2';
 let fcCache = {};
 try { fcCache = JSON.parse(localStorage.getItem(OUTKEY)) || {}; } catch (e) {}
@@ -1262,15 +1301,15 @@ const circuitRule = site => { const c = S.circuit[site]; return {circuit: Math.m
 const fcKey = site => `${fcDate(site)}|${S.circuit[site].alt}/${S.circuit[site].elev}|${S.wx.min.vis}|${S.wx.min.ceil}|${S.wx.min.gust}|${FC_SITES[site].solo ? [S.solo.tdp, S.solo.elev, S.solo.xwind].join('/') : ''}`;
 const dayLabel = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'});
 
-async function loadOutlook(site) {
+async function loadOutlook(site, quiet) {
   if (ol.busy[site] || !window.FIT_FORECAST) return;
   const cfg = FC_SITES[site];
-  ol.busy[site] = true; ol.error[site] = ''; render();
+  ol.busy[site] = true; ol.error[site] = ''; if (!quiet) render();
   const key = fcKey(site);
   try {
-    const solo = cfg.solo ? soloRule(cfg) : null;
-    const r = await FIT_FORECAST.dayOutlook({lat: cfg.lat, lon: cfg.lon, tz: cfg.tz, date: fcDate(site), kinds: cfg.kinds, min: S.wx.min, solo, circuit: circuitRule(site), fetchFn: u => fetch(u)});
-    fcCache[site] = {t: Date.now(), key, r};
+    const solo = cfg.solo ? soloRule(cfg) : null, tf = trackedFetch();
+    const r = await FIT_FORECAST.dayOutlook({lat: cfg.lat, lon: cfg.lon, tz: cfg.tz, date: fcDate(site), kinds: cfg.kinds, min: S.wx.min, solo, circuit: circuitRule(site), fetchFn: tf.fn});
+    fcCache[site] = {t: tf.dataTime(), checked: Date.now(), key, r};
     try { localStorage.setItem(OUTKEY, JSON.stringify(fcCache)); } catch (e) {}
   } catch (e) {
     ol.error[site] = e.message === 'Failed to fetch' ? 'Pas de réseau : affichage de la dernière prévision.' : e.message;
@@ -1397,7 +1436,7 @@ function viewForecast(site) {
   return head + `<p class="muted" style="margin:8px 0 0"><b>${esc(cfg.ad)} ${esc(cfg.name)}</b> · ${esc(dayLabel(fcDate(site)))} · ${tzName}</p>
   ${ol.error[site] ? `<p class="warn">${esc(ol.error[site])}</p>` : ''}
   ${c ? `<div class="fcgrid">${(cfg.solo ? soloCard(c.r, cfg) : '') + circuitCard(c.r, site) + c.r.periods.map(pr => periodCard(pr, cfg.tz)).join('')}</div>` : `<div class="card muted">${busy ? 'Calcul en cours…' : 'Pas encore de prévision pour ce jour.'}</div>`}
-  <p class="muted">Matin : du début du crépuscule civil à 13 h · après-midi : de 13 h à la fin du crépuscule civil · nuit : de la fin du crépuscule civil du soir au début du crépuscule civil du matin (définition SERA). Vert : au moins 75 % des modèles en VFR${c ? ` · modèles utilisés : ${c.r.models.length}/4 · calcul ${esc(ago(c.t))}` : ''}.</p>
+  <p class="muted">Matin : du début du crépuscule civil à 13 h · après-midi : de 13 h à la fin du crépuscule civil · nuit : de la fin du crépuscule civil du soir au début du crépuscule civil du matin (définition SERA). Vert : au moins 75 % des modèles en VFR${c ? ` · modèles utilisés : ${c.r.models.length}/4 · données ${esc(ago(c.t))}${Date.now() - c.t > 3 * 3600e3 ? ' (dernière copie hors ligne)' : ''}` : ''}.</p>
   <p class="muted">Jour : minima de l’onglet Météo (visi ≥ ${dec(S.wx.min.vis)} m, plafond ≥ ${dec(S.wx.min.ceil)} ft, vent ≤ ${dec(S.wx.min.gust)} kt). Prévision Météo-France, ICON, ECMWF et GFS via Open-Meteo ; plafond estimé à partir de la couverture nuageuse basse et de l’écart température / point de rosée. Indicatif : confirme avec le TAF et le briefing officiel.</p>
   ${cfg.notify ? `<div class="card">
     <h3>Notification chaque matin</h3>
@@ -1410,18 +1449,22 @@ function viewForecast(site) {
 const viewPrevisions = () => viewForecast(ui.fcSite);
 
 // ---------- IFR outlook (Part-NCO planning rules) ----------
-const ifrCache = {};
+const IFRKEY = 'kitfi.ifrcache';
+let ifrCache = {};
+try { ifrCache = JSON.parse(localStorage.getItem(IFRKEY)) || {}; } catch (e) {}
 const ifrState = {busy: {}, error: {}};
 const ifrKey = site => `${fcDate(site)}|${JSON.stringify(S.ifr[site])}`;
 
-async function loadIfr(site) {
+async function loadIfr(site, quiet) {
   if (ifrState.busy[site] || !FIT_FORECAST.ifrOutlook) return;
   const cfg = FC_SITES[site], I = S.ifr[site];
-  ifrState.busy[site] = true; ifrState.error[site] = ''; render();
+  ifrState.busy[site] = true; ifrState.error[site] = ''; if (!quiet) render();
   const key = ifrKey(site);
   try {
-    const r = await FIT_FORECAST.ifrOutlook({tz: cfg.tz, date: fcDate(site), kinds: cfg.kinds, dest: I.dest, ads: I.ads, fetchFn: u => fetch(u)});
-    ifrCache[site] = {t: Date.now(), key, r};
+    const tf = trackedFetch();
+    const r = await FIT_FORECAST.ifrOutlook({tz: cfg.tz, date: fcDate(site), kinds: cfg.kinds, dest: I.dest, ads: I.ads, fetchFn: tf.fn});
+    ifrCache[site] = {t: tf.dataTime(), checked: Date.now(), key, r};
+    try { localStorage.setItem(IFRKEY, JSON.stringify(ifrCache)); } catch (e) {}
   } catch (e) {
     ifrState.error[site] = e.message === 'Failed to fetch' ? 'Pas de réseau.' : e.message;
   }
@@ -1457,7 +1500,7 @@ function viewIfr(site) {
   <select id="ifr_dest">${I.ads.filter(a => a.iap).map(a => `<option value="${esc(a.id)}"${a.id === I.dest ? ' selected' : ''}>${esc(a.id)} ${esc(a.name)}</option>`).join('')}</select>
   <p class="muted" style="margin:6px 0 0">${esc(dayLabel(fcDate(site)))}${D ? ' · ' + esc(appSummary(D)) : ''}</p>
   ${ifrState.error[site] ? `<p class="warn">${esc(ifrState.error[site])}</p>` : ''}
-  ${c ? `<div class="fcgrid">${c.r.periods.map(pr => ifrPeriodCard(pr, cfg.tz, I)).join('')}</div>` : `<div class="card muted">${busy ? 'Calcul en cours…' : ifrState.error[site] ? 'Corrige la donnée signalée puis actualise.' : 'Pas encore de prévision.'}</div>`}
+  ${c ? `<div class="fcgrid">${c.r.periods.map(pr => ifrPeriodCard(pr, cfg.tz, I)).join('')}</div><p class="muted">Données ${esc(ago(c.t))}${Date.now() - c.t > 3 * 3600e3 ? ' (dernière copie hors ligne)' : ''}.</p>` : `<div class="card muted">${busy ? 'Calcul en cours…' : ifrState.error[site] ? 'Corrige la donnée signalée puis actualise.' : 'Pas encore de prévision.'}</div>`}
   <div class="card"><h3>Règles appliquées (Part-NCO)</h3>
     <ul class="fx" style="margin-top:4px">
       <li>Destination : visibilité ≥ minimum de l’approche, et plafond ≥ MDH pour une approche de type A (MDH ≥ 250 ft), à l’heure d’arrivée.</li>
@@ -1969,7 +2012,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v31</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v32</p>`;
 }
 
 
@@ -1989,11 +2032,11 @@ function render() {
   if (v === 'tools' && ui.tool === 'heures') calcRefresh();
   const fs = ui.fcSite;
   if (v === 'previsions' && ui.fcMode === 'ifr' && window.FIT_FORECAST && FIT_FORECAST.ifrOutlook && !ifrState.busy[fs] && !ifrState.error[fs]
-    && (!ifrCache[fs] || ifrCache[fs].key !== ifrKey(fs) || Date.now() - ifrCache[fs].t > 3600000)) loadIfr(fs);
-  if (v === 'previsions' && window.FIT_FORECAST && FIT_FORECAST.dayOutlook && !ol.busy[fs] && !ol.error[fs] && (!fcCache[fs] || fcCache[fs].key !== fcKey(fs) || Date.now() - fcCache[fs].t > 3600000)) loadOutlook(fs);
+    && (!ifrCache[fs] || ifrCache[fs].key !== ifrKey(fs) || Date.now() - (ifrCache[fs].checked || ifrCache[fs].t) > 3600000)) loadIfr(fs);
+  if (v === 'previsions' && window.FIT_FORECAST && FIT_FORECAST.dayOutlook && !ol.busy[fs] && !ol.error[fs] && (!fcCache[fs] || fcCache[fs].key !== fcKey(fs) || Date.now() - (fcCache[fs].checked || fcCache[fs].t) > 3600000)) loadOutlook(fs);
   if (v === 'meteo' && S.wx.sortGeo && !geo.busy && (!myPos || Date.now() - myPos.t > 600000)) locate(true);
-  // Refresh weather when opening the page with data older than 10 minutes
-  if (v === 'meteo' && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 600000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) fetchWx();
+  // Refresh weather when opening the page with data older than 30 minutes (METAR are issued every 30 min)
+  if (v === 'meteo' && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 1800000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) fetchWx();
 }
 function updateToolsBadge() {
   const a = document.querySelector('#tabs a[data-v=tools]');
@@ -2030,7 +2073,7 @@ const ACT = {
     if (!confirm(`Supprimer ${c.name} ?`)) return; S.clients.splice(i, 1); save(); render();
   },
   wxRefresh() { fetchWx(); },
-  ifrRefresh(site) { ifrState.error[site] = ''; delete ifrCache[site]; loadIfr(site); },
+  ifrRefresh(site) { apiForceUntil = Date.now() + 20000; ifrState.error[site] = ''; delete ifrCache[site]; loadIfr(site); },
   ifrDel(i) { const I = S.ifr[ui.fcSite], a = I.ads[i]; if (!a || a.id === I.dest) { toast('Change d’abord de destination'); return; } I.ads.splice(i, 1); ifrState.error[ui.fcSite] = ''; save(); render(); },
   ifrAdd() {
     const id = $('#ifr_new_id').value.trim().toUpperCase(), lat = parseFloat($('#ifr_new_lat').value.replace(',', '.')), lon = parseFloat($('#ifr_new_lon').value.replace(',', '.'));
@@ -2065,7 +2108,7 @@ const ACT = {
   redOn() { redOn(); },
   redOff() { redOff(); },
   pickMonth(ym) { ui.month = ym; render(); window.scrollTo(0, 0); },
-  olRefresh(site) { ol.error[site] = ''; loadOutlook(site); },
+  olRefresh(site) { apiForceUntil = Date.now() + 20000; ol.error[site] = ''; loadOutlook(site); },
   async olTest() {
     if (!S.ast.topic) { toast('Renseigne d’abord le sujet ntfy'); return; }
     try {
@@ -2326,6 +2369,8 @@ function tickNight() {
 }
 tickClocks(); tickNight();
 setInterval(() => { tickClocks(); tickNight(); }, 5000);
+setTimeout(prefetchWeather, 4000);
+window.addEventListener('online', () => setTimeout(prefetchWeather, 2000));
 
 // Ask the browser not to evict local data, and register the offline cache
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
