@@ -129,6 +129,28 @@
     }
     return r;
   }
+  // Traffic circuit in class G airspace at and below 3 000 ft AMSL (SERA.5001): clear of cloud and with the surface in sight,
+  // flight visibility rule.vis (France: 1 500 m at 140 kt IAS or less; elsewhere 5 km unless the authority allows less).
+  // Night (SERA.5005(c)): ceiling at least 1 500 ft and visibility 5 km.
+  // rule = {circuit: circuit height in ft above the aerodrome, vis: m, ceil: minimum ceiling in ft (0 by day)}
+  function circuitIssues(h, i, rule) {
+    const r = [];
+    const vis = at(h, 'visibility', i), low = at(h, 'cloud_cover_low', i);
+    const t = at(h, 'temperature_2m', i), td = at(h, 'dew_point_2m', i), wc = at(h, 'weather_code', i);
+    if (vis != null && vis < rule.vis) r.push({k: 'visibilité', t: `visi ${Math.round(vis / 100) * 100} m`});
+    if (low != null && low >= 60 && t != null && td != null) {
+      const base = Math.max(0, Math.round((t - td) * 4) * 100);
+      if (base <= rule.circuit) r.push({k: 'nuages à la hauteur du tour de piste', t: `base ~${base} ft`});
+      else if (base < rule.ceil) r.push({k: 'plafond de nuit', t: `plafond ~${base} ft`});
+    }
+    if (wc != null && BAD_CODES[wc]) r.push({k: BAD_CODES[wc], t: BAD_CODES[wc]});
+    return r;
+  }
+  function circuitPeriods({lat, lon, tz, date, kinds, rule}) {
+    return periodsFor({lat, lon, tz, date, kinds, min: {vis: 0, ceil: 0, gust: 999}}).map(p => ({...p,
+      min: p.night ? {circuit: rule.circuit, vis: Math.max(rule.vis, SERA_NIGHT.vis), ceil: SERA_NIGHT.ceil} : {circuit: rule.circuit, vis: rule.vis, ceil: 0}}));
+  }
+
   // Solo window: from morning civil twilight to one hour before sunset (landing back at base)
   function soloPeriod({lat, lon, date, rule}) {
     const tw = civilTwilight(lat, lon, date), ss = sunriseSunset(lat, lon, date);
@@ -171,13 +193,14 @@
   }
 
   // Outlook of one local date, period by period
-  async function dayOutlook({lat, lon, tz, date, kinds, min, solo, fetchFn}) {
+  async function dayOutlook({lat, lon, tz, date, kinds, min, solo, circuit, fetchFn}) {
     const res = await Promise.allSettled(MODELS.map(m => fetchModel(lat, lon, m, fetchFn)));
     const ok = res.filter(x => x.status === 'fulfilled').map(x => x.value);
     if (!ok.length) throw new Error('Aucun modèle météo disponible');
     const periods = periodsFor({lat, lon, tz, date, kinds, min}).map(p => evaluate(ok, p));
     const soloRes = solo ? evaluate(ok, soloPeriod({lat, lon, date, rule: solo}), soloIssues) : null;
-    return {date, periods, solo: soloRes, models: ok.map(m => m.model)};
+    const circ = circuit ? circuitPeriods({lat, lon, tz, date, kinds, rule: circuit}).map(p => evaluate(ok, p, circuitIssues)) : null;
+    return {date, periods, solo: soloRes, circuit: circ, models: ok.map(m => m.model)};
   }
 
   // ---------- IFR planning (Part-NCO) ----------

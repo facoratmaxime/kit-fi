@@ -128,7 +128,7 @@ ul.fx{margin:6px 0 0;padding-left:18px;font-size:14px}ul.fx li{margin:2px 0}
 .chip button{min-height:32px;padding:2px 10px;border:0;background:none;color:var(--mute)}
 </style>
 
-<script src="forecast.js?v=25"></script>
+<script src="forecast.js?v=29"></script>
 <script>
 {
 // ---------- Constants ----------
@@ -314,6 +314,7 @@ function migrate(s) {
   if (!s.ast) s.ast = {from: 8, to: 18, topic: ''};
   if (!s.redLevel) s.redLevel = 40;
   if (!s.solo) s.solo = {tdp: 1200, elev: 538, xwind: 15};
+  if (!s.circuit) s.circuit = {astonfly: {alt: 1200, elev: 538}, canavia: {alt: 500, elev: 0}};
   if (!s.wb) { const p = {id: 'wb1', reg: '', ...JSON.parse(JSON.stringify(WB_TEMPLATES.c172s)), empty: {w: 0, arm: 0}, verified: false}; s.wb = {profiles: [p], sel: p.id, load: {}, inKg: true, inL: true}; }
   for (const pr of WB_PRESETS) if (!s.wb.profiles.some(x => x.id === pr.id)) s.wb.profiles.push(JSON.parse(JSON.stringify(pr)));
   if (!s.ifr) { s.ifr = JSON.parse(JSON.stringify(IFR_DEFAULTS)); s.ifrVer = 5; }
@@ -1186,16 +1187,19 @@ function calcNext(el) {
 // ---------- VFR outlook by period for each base (Open-Meteo models) ----------
 const FC_SITES = {
   astonfly: {client: 'Astonfly', title: 'Probabilité vols Astonfly', ad: 'LFPN', name: 'Toussus-le-Noble', lat: 48.7519, lon: 2.1061, tz: 'Europe/Paris',
-    kinds: ['morning', 'afternoon', 'night'], notify: true, solo: true, rwys: [70, 250]},
+    kinds: ['morning', 'afternoon', 'night'], notify: true, solo: true, rwys: [70, 250],
+    circuitVis: 1500, circuitRule: 'France, espace G sous 3 000 ft AMSL : visi en vol ≥ 1 500 m à Vi ≤ 140 kt'},
   canavia: {client: 'Canavia', title: 'Probabilité vols Canavia', ad: 'GCLB', name: 'Maspalomas – El Berriel', lat: 27.7825, lon: -15.5072, tz: 'Atlantic/Canary',
-    kinds: ['morning', 'afternoon', 'night']}
+    kinds: ['morning', 'afternoon', 'night'],
+    circuitVis: 5000, circuitRule: 'Espagne, espace G sous 3 000 ft AMSL : visi en vol ≥ 5 km (la réduction à 1 500 m n’y est pas ouverte aux vols d’instruction sans autorisation)'}
 };
 const OUTKEY = 'kitfi.outlook2';
 let fcCache = {};
 try { fcCache = JSON.parse(localStorage.getItem(OUTKEY)) || {}; } catch (e) {}
 const ol = {busy: {}, error: {}, day: 1};
 const fcDate = site => FIT_FORECAST.localDate(Date.now() + ol.day * 864e5, FC_SITES[site].tz);
-const fcKey = site => `${fcDate(site)}|${S.wx.min.vis}|${S.wx.min.ceil}|${S.wx.min.gust}|${FC_SITES[site].solo ? [S.solo.tdp, S.solo.elev, S.solo.xwind].join('/') : ''}`;
+const circuitRule = site => { const c = S.circuit[site]; return {circuit: Math.max(0, c.alt - c.elev), vis: FC_SITES[site].circuitVis}; };
+const fcKey = site => `${fcDate(site)}|${S.circuit[site].alt}/${S.circuit[site].elev}|${S.wx.min.vis}|${S.wx.min.ceil}|${S.wx.min.gust}|${FC_SITES[site].solo ? [S.solo.tdp, S.solo.elev, S.solo.xwind].join('/') : ''}`;
 const dayLabel = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'});
 
 async function loadOutlook(site) {
@@ -1205,7 +1209,7 @@ async function loadOutlook(site) {
   const key = fcKey(site);
   try {
     const solo = cfg.solo ? soloRule(cfg) : null;
-    const r = await FIT_FORECAST.dayOutlook({lat: cfg.lat, lon: cfg.lon, tz: cfg.tz, date: fcDate(site), kinds: cfg.kinds, min: S.wx.min, solo, fetchFn: u => fetch(u)});
+    const r = await FIT_FORECAST.dayOutlook({lat: cfg.lat, lon: cfg.lon, tz: cfg.tz, date: fcDate(site), kinds: cfg.kinds, min: S.wx.min, solo, circuit: circuitRule(site), fetchFn: u => fetch(u)});
     fcCache[site] = {t: Date.now(), key, r};
     try { localStorage.setItem(OUTKEY, JSON.stringify(fcCache)); } catch (e) {}
   } catch (e) {
@@ -1268,6 +1272,36 @@ function soloCard(r, cfg) {
   </div>`;
 }
 
+// Traffic circuits: one row per period, regulatory minima only (class G at and below 3 000 ft AMSL, SERA night rules)
+function circuitCard(r, site) {
+  const cfg = FC_SITES[site], tz = cfg.tz, hm = t => FIT_FORECAST.localHm(t, tz), c = S.circuit[site], rule = circuitRule(site);
+  if (!r.circuit) return '';
+  const rows = r.circuit.map(pr => {
+    const p = pr.p, cls = p == null ? 'v-na' : p >= 70 ? 'v-ok' : p >= 40 ? 'v-mid' : 'v-ko';
+    const byReason = {};
+    for (const h of pr.hours) for (const k of Object.keys(h.issues)) (byReason[k] = byReason[k] || []).push(h.t);
+    return `<div style="margin-top:10px">
+      <div class="top"><b>${esc(pr.label)} <span class="muted" style="font-weight:400">${hm(pr.start)}–${hm(pr.end)}</span></b><span class="pct">${p == null ? '—' : p + ' %'}</span></div>
+      <span class="verdict ${cls}">${p == null ? 'Pas de données' : p >= 70 ? 'Tours de piste possibles' : p >= 40 ? 'Incertain' : 'Pas de tours de piste'}</span>
+      ${pr.hours.length ? `<div class="hrs" style="grid-template-columns:repeat(${pr.hours.length},minmax(0,1fr))">${pr.hours.map(h => `<div title="${h.p == null ? 'pas de données' : Math.round(h.p * 100) + ' % des modèles dans les minima'}"><i class="${h.p == null ? 'n' : h.p >= 0.75 ? 'g' : h.p >= 0.5 ? 'a' : 'r'}"></i>${new Date(h.t).toLocaleTimeString('fr-FR', {timeZone: tz, hour: '2-digit'}).replace(/\D/g, '')}</div>`).join('')}</div>` : ''}
+      ${pr.best ? `<p style="margin:6px 0 0">Meilleur créneau : <b>${hm(pr.best.a)}–${hm(pr.best.b)}</b></p>` : ''}
+      ${Object.keys(byReason).length ? `<ul class="fx">${Object.entries(byReason).map(([k, ts]) => `<li>${esc(k[0].toUpperCase() + k.slice(1))} : ${esc(hourRanges(ts, tz))}</li>`).join('')}</ul>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="card">
+    <h3>Tours de piste <span class="muted" style="font-weight:400">TDP ${dec(c.alt)} ft QNH · ${dec(rule.circuit)} ft sol</span></h3>
+    ${rows}
+    <p class="muted" style="margin:10px 0 0">Jour : hors des nuages et en vue de la surface, base des nuages au-dessus de ${dec(rule.circuit)} ft sol ; ${esc(cfg.circuitRule)}. Nuit (SERA.5005 c) : plafond ≥ 1 500 ft, visi ≥ 5 km. Minima réglementaires seuls : vent et minima club non pris en compte.</p>
+    <details style="margin-top:8px"><summary class="muted" style="cursor:pointer;min-height:32px">Réglages tour de piste</summary>
+      <div class="mins">
+        <div><label for="tp_alt">TDP (ft QNH)</label><input id="tp_alt" data-tp="alt" data-site="${site}" inputmode="numeric" value="${c.alt}"></div>
+        <div><label for="tp_elev">Altitude terrain (ft)</label><input id="tp_elev" data-tp="elev" data-site="${site}" inputmode="numeric" value="${c.elev}"></div>
+      </div>
+      ${site === 'canavia' ? '<p class="muted">Altitude de GCLB laissée à 0 ft par défaut (TDP compté comme hauteur sol, plus prudent) : renseigne-la si le TDP de 500 ft est une altitude QNH.</p>' : ''}
+    </details>
+  </div>`;
+}
+
 function periodCard(pr, tz) {
   const p = pr.p, v = FIT_FORECAST.verdict(p), cls = p == null ? 'v-na' : p >= 70 ? 'v-ok' : p >= 40 ? 'v-mid' : 'v-ko';
   const byReason = {};
@@ -1302,7 +1336,7 @@ function viewForecast(site) {
   if (ifr) return head + viewIfr(site);
   return head + `<p class="muted" style="margin:8px 0 0"><b>${esc(cfg.ad)} ${esc(cfg.name)}</b> · ${esc(dayLabel(fcDate(site)))} · ${tzName}</p>
   ${ol.error[site] ? `<p class="warn">${esc(ol.error[site])}</p>` : ''}
-  ${c ? (cfg.solo ? soloCard(c.r, cfg) : '') + c.r.periods.map(pr => periodCard(pr, cfg.tz)).join('') : `<div class="card muted">${busy ? 'Calcul en cours…' : 'Pas encore de prévision pour ce jour.'}</div>`}
+  ${c ? (cfg.solo ? soloCard(c.r, cfg) : '') + circuitCard(c.r, site) + c.r.periods.map(pr => periodCard(pr, cfg.tz)).join('') : `<div class="card muted">${busy ? 'Calcul en cours…' : 'Pas encore de prévision pour ce jour.'}</div>`}
   <p class="muted">Matin : du début du crépuscule civil à 13 h · après-midi : de 13 h à la fin du crépuscule civil · nuit : de la fin du crépuscule civil du soir au début du crépuscule civil du matin (définition SERA). Vert : au moins 75 % des modèles en VFR${c ? ` · modèles utilisés : ${c.r.models.length}/4 · calcul ${esc(ago(c.t))}` : ''}.</p>
   <p class="muted">Jour : minima de l’onglet Météo (visi ≥ ${dec(S.wx.min.vis)} m, plafond ≥ ${dec(S.wx.min.ceil)} ft, vent ≤ ${dec(S.wx.min.gust)} kt). Prévision Météo-France, ICON, ECMWF et GFS via Open-Meteo ; plafond estimé à partir de la couverture nuageuse basse et de l’écart température / point de rosée. Indicatif : confirme avec le TAF et le briefing officiel.</p>
   ${cfg.notify ? `<div class="card">
@@ -1781,7 +1815,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v28</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v29</p>`;
 }
 
 
@@ -2005,6 +2039,7 @@ document.addEventListener('change', e => {
     const v = parseClock(t.value);
     if (v != null) { t.value = clock(v); S.calc[+t.dataset.ci2][t.dataset.k] = t.value; save(); calcRefresh(); }
   }
+  if (t.dataset.tp) { const n = parseInt(t.value, 10); if (n >= 0) { S.circuit[t.dataset.site][t.dataset.tp] = n; save(); render(); } }
   if (t.dataset.so) { const n = parseInt(t.value, 10); if (n >= 0) { S.solo[t.dataset.so] = t.dataset.so === 'xwind' ? Math.min(15, n) : n; save(); render(); } }
   if (t.dataset.sc != null) {
     const i = +t.dataset.sc; if (t.checked) ui.soloChk.add(i); else ui.soloChk.delete(i);
