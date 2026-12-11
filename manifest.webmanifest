@@ -1,7 +1,7 @@
 {
   "name": "Flight Instructor tools",
   "short_name": "FI tools",
-  "lang": "fr",
+  "lang": "en",
   "start_url": "./#accueil",
   "scope": "./",
   "display": "standalone",
@@ -23,8 +23,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Agenda",
-      "short_name": "Agenda",
+      "name": "Calendar",
+      "short_name": "Calendar",
       "url": "./#briefings",
       "icons": [
         {
@@ -35,8 +35,8 @@
       ]
     },
     {
-      "name": "Lumière rouge",
-      "short_name": "Lumière rouge",
+      "name": "Red light",
+      "short_name": "Red light",
       "url": "./#lumiere",
       "icons": [
         {
@@ -47,8 +47,8 @@
       ]
     },
     {
-      "name": "Réglages",
-      "short_name": "Réglages",
+      "name": "Settings",
+      "short_name": "Settings",
       "url": "./#reglages",
       "icons": [
         {
@@ -59,8 +59,8 @@
       ]
     },
     {
-      "name": "Prévisions",
-      "short_name": "Prévisions",
+      "name": "Forecasts",
+      "short_name": "Forecasts",
       "url": "./#previsions",
       "icons": [
         {

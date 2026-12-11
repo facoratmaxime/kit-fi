@@ -7,9 +7,9 @@
 
   // WMO weather codes that rule out a VFR training flight
   const BAD_CODES = {
-    45: 'brouillard', 48: 'brouillard givrant', 56: 'bruine verglaçante', 57: 'bruine verglaçante',
-    65: 'pluie forte', 66: 'pluie verglaçante', 67: 'pluie verglaçante', 75: 'neige forte',
-    82: 'averses violentes', 86: 'averses de neige fortes', 95: 'orage', 96: 'orage avec grêle', 99: 'orage avec grêle'
+    45: 'fog', 48: 'freezing fog', 56: 'freezing drizzle', 57: 'freezing drizzle',
+    65: 'heavy rain', 66: 'freezing rain', 67: 'freezing rain', 75: 'heavy snow',
+    82: 'violent showers', 86: 'heavy snow showers', 95: 'thunderstorm', 96: 'thunderstorm with hail', 99: 'thunderstorm with hail'
   };
 
   // SERA.5005(c) night VFR: ceiling not below 1 500 ft, 5 km visibility (no reduced visibility provisions)
@@ -29,7 +29,7 @@
   }
   const addDays = (date, n) => { const [y, m, d] = date.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
   const localDate = (ms, tz) => new Intl.DateTimeFormat('en-CA', {timeZone: tz}).format(new Date(ms));
-  const localHm = (ms, tz) => new Date(ms).toLocaleTimeString('fr-FR', {timeZone: tz, hour: '2-digit', minute: '2-digit'});
+  const localHm = (ms, tz) => new Date(ms).toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit', minute: '2-digit'});
 
   // Morning / evening civil twilight (sun 6° below the horizon) for a calendar date, as UTC instants.
   // Standard almanac algorithm, accurate to a couple of minutes.
@@ -59,9 +59,9 @@
     const tw = civilTwilight(lat, lon, date), next = civilTwilight(lat, lon, addDays(date, 1)), noon = zoned(date, 13, tz);
     const night = {vis: Math.max(min.vis, SERA_NIGHT.vis), ceil: Math.max(min.ceil, SERA_NIGHT.ceil), gust: min.gust};
     const all = {
-      morning: {id: 'morning', label: 'Matin', start: tw.dawn, end: noon, min},
-      afternoon: {id: 'afternoon', label: 'Après-midi', start: noon, end: tw.dusk, min},
-      night: {id: 'night', label: 'Vol de nuit', start: tw.dusk, end: next.dawn, min: night, night: true}
+      morning: {id: 'morning', label: 'Morning', start: tw.dawn, end: noon, min},
+      afternoon: {id: 'afternoon', label: 'Afternoon', start: noon, end: tw.dusk, min},
+      night: {id: 'night', label: 'Night flight', start: tw.dusk, end: next.dawn, min: night, night: true}
     };
     return kinds.map(k => all[k]).filter(p => p.start != null && p.end != null && p.end > p.start);
   }
@@ -73,7 +73,7 @@
     const r = await fetchFn(url);
     if (!r.ok) throw new Error(`${model} ${r.status}`);
     const j = await r.json();
-    if (!j.hourly || !Array.isArray(j.hourly.time)) throw new Error(`${model}: réponse vide`);
+    if (!j.hourly || !Array.isArray(j.hourly.time)) throw new Error(`${model}: empty response`);
     // Times are UTC ("YYYY-MM-DDTHH:00"): index them by instant
     const idx = new Map(j.hourly.time.map((t, i) => [Date.parse(t + ':00Z'), i]));
     return {model, h: j.hourly, idx};
@@ -89,14 +89,14 @@
     const vis = at(h, 'visibility', i), low = at(h, 'cloud_cover_low', i);
     const t = at(h, 'temperature_2m', i), td = at(h, 'dew_point_2m', i);
     const gust = at(h, 'wind_gusts_10m', i), wind = at(h, 'wind_speed_10m', i), wc = at(h, 'weather_code', i);
-    if (vis != null && vis < min.vis) r.push({k: 'visibilité', t: `visi ${Math.round(vis / 100) * 100} m`});
+    if (vis != null && vis < min.vis) r.push({k: 'visibility', t: `vis ${Math.round(vis / 100) * 100} m`});
     if (low != null && low >= 60 && t != null && td != null) {
       const base = Math.max(0, Math.round((t - td) * 4) * 100);
-      if (base < min.ceil) r.push({k: 'plafond', t: `plafond ~${base} ft`});
+      if (base < min.ceil) r.push({k: 'ceiling', t: `ceiling ~${base} ft`});
     }
     if (wc != null && BAD_CODES[wc]) r.push({k: BAD_CODES[wc], t: BAD_CODES[wc]});
     const w = Math.max(gust || 0, wind || 0);
-    if (w > min.gust) r.push({k: 'vent', t: `rafales ${Math.round(w)} kt`});
+    if (w > min.gust) r.push({k: 'wind', t: `gusts ${Math.round(w)} kt`});
     return r;
   }
 
@@ -117,15 +117,15 @@
     const vis = at(h, 'visibility', i), low = at(h, 'cloud_cover_low', i);
     const t = at(h, 'temperature_2m', i), td = at(h, 'dew_point_2m', i);
     const wind = at(h, 'wind_speed_10m', i), dir = at(h, 'wind_direction_10m', i), wc = at(h, 'weather_code', i);
-    if (vis != null && vis <= 5000) r.push({k: 'visibilité', t: `visi ${Math.round(vis / 100) * 100} m`});
+    if (vis != null && vis <= 5000) r.push({k: 'visibility', t: `vis ${Math.round(vis / 100) * 100} m`});
     if (low != null && low >= 60 && t != null && td != null) {
       const base = Math.max(0, Math.round((t - td) * 4) * 100);
-      if (base <= rule.circuit + 1000) r.push({k: 'plafond', t: `plafond ~${base} ft`});
+      if (base <= rule.circuit + 1000) r.push({k: 'ceiling', t: `ceiling ~${base} ft`});
     }
     if (wc != null && BAD_CODES[wc]) r.push({k: BAD_CODES[wc], t: BAD_CODES[wc]});
     if (wind != null && dir != null) {
       const x = crosswind(dir, wind, rule.rwys);
-      if (x.cross > rule.xwind) r.push({k: 'vent traversier', t: `traversier ${Math.round(x.cross)} kt`});
+      if (x.cross > rule.xwind) r.push({k: 'crosswind', t: `crosswind ${Math.round(x.cross)} kt`});
     }
     return r;
   }
@@ -137,11 +137,11 @@
     const r = [];
     const vis = at(h, 'visibility', i), low = at(h, 'cloud_cover_low', i);
     const t = at(h, 'temperature_2m', i), td = at(h, 'dew_point_2m', i), wc = at(h, 'weather_code', i);
-    if (vis != null && vis < rule.vis) r.push({k: 'visibilité', t: `visi ${Math.round(vis / 100) * 100} m`});
+    if (vis != null && vis < rule.vis) r.push({k: 'visibility', t: `vis ${Math.round(vis / 100) * 100} m`});
     if (low != null && low >= 60 && t != null && td != null) {
       const base = Math.max(0, Math.round((t - td) * 4) * 100);
-      if (base <= rule.circuit) r.push({k: 'nuages à la hauteur du tour de piste', t: `base ~${base} ft`});
-      else if (base < rule.ceil) r.push({k: 'plafond de nuit', t: `plafond ~${base} ft`});
+      if (base <= rule.circuit) r.push({k: 'cloud at circuit height', t: `base ~${base} ft`});
+      else if (base < rule.ceil) r.push({k: 'night ceiling', t: `ceiling ~${base} ft`});
     }
     if (wc != null && BAD_CODES[wc]) r.push({k: BAD_CODES[wc], t: BAD_CODES[wc]});
     return r;
@@ -154,7 +154,7 @@
   // Solo window: from morning civil twilight to one hour before sunset (landing back at base)
   function soloPeriod({lat, lon, date, rule}) {
     const tw = civilTwilight(lat, lon, date), ss = sunriseSunset(lat, lon, date);
-    return {id: 'solo', label: 'Solo élève', start: tw.dawn, end: ss.sunset - HOUR, sunset: ss.sunset, min: rule};
+    return {id: 'solo', label: 'Student solo', start: tw.dawn, end: ss.sunset - HOUR, sunset: ss.sunset, min: rule};
   }
 
   // Hourly chance of VFR within a period; an hour belongs to the period when its middle falls inside
@@ -196,7 +196,7 @@
   async function dayOutlook({lat, lon, tz, date, kinds, min, solo, circuit, fetchFn}) {
     const res = await Promise.allSettled(MODELS.map(m => fetchModel(lat, lon, m, fetchFn)));
     const ok = res.filter(x => x.status === 'fulfilled').map(x => x.value);
-    if (!ok.length) throw new Error('Aucun modèle météo disponible');
+    if (!ok.length) throw new Error('No weather model available');
     const periods = periodsFor({lat, lon, tz, date, kinds, min}).map(p => evaluate(ok, p));
     const soloRes = solo ? evaluate(ok, soloPeriod({lat, lon, date, rule: solo}), soloIssues) : null;
     const circ = circuit ? circuitPeriods({lat, lon, tz, date, kinds, rule: circuit}).map(p => evaluate(ok, p, circuitIssues)) : null;
@@ -259,7 +259,7 @@
   function altPlanOk(ws, ad) {
     return ws.every(w => { if (!w || w.ts) return false; const n = altNeed(ad, ad.iap ? appFor(ad, w) : null); return w.ceil >= n.ceil && w.vis >= n.vis; });
   }
-  const altNeedText = (ad, a) => { const n = altNeed(ad, a); return `${a && a.name ? a.name + ' : ' : ''}plafond ≥ ${n.ceil} ft, visi ≥ ${n.vis >= 3000 ? n.vis / 1000 + ' km' : n.vis + ' m'}`; };
+  const altNeedText = (ad, a) => { const n = altNeed(ad, a); return `${a && a.name ? a.name + ': ' : ''}ceiling ≥ ${n.ceil} ft, vis ≥ ${n.vis >= 3000 ? n.vis / 1000 + ' km' : n.vis + ' m'}`; };
   const distNm = (a, b) => {
     const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
@@ -269,16 +269,16 @@
   // IFR outlook for arrivals at `dest` during each period. ads: aerodromes {id, lat, lon, iap, dh, vis, msa}
   async function ifrOutlook({tz, date, kinds, dest, ads, fetchFn}) {
     const D = ads.find(a => a.id === dest);
-    if (!D) throw new Error('Destination inconnue');
-    if (!D.iap) throw new Error(`${D.id} n’a pas d’approche aux instruments : choisis une autre destination IFR`);
+    if (!D) throw new Error('Unknown destination');
+    if (!D.iap) throw new Error(`${D.id} has no instrument approach: pick another IFR destination`);
     const complete = a => appsOf(a).every(x => x.dh != null && x.vis != null);
-    if (!complete(D)) throw new Error(`Renseigne les minima d’approche de ${D.id} (DH/MDH et visibilité)`);
+    if (!complete(D)) throw new Error(`Enter the approach minima for ${D.id} (DH/MDH and visibility)`);
     // Usable alternates: with complete approach minima, or without any instrument approach (NCO.OP.143 case 3)
     const alts = ads.filter(a => a.id !== dest && (a.iap === false || complete(a))).map(a => ({...a, nm: distNm(D, a)})).sort((a, b) => a.nm - b.nm);
     const pts = [D, ...alts];
     const res = await Promise.allSettled(MODELS.map(m => fetchPoints(pts, m, fetchFn)));
     const ok = res.filter(x => x.status === 'fulfilled').map(x => x.value);
-    if (!ok.length) throw new Error('Aucun modèle météo disponible');
+    if (!ok.length) throw new Error('No weather model available');
     const periods = periodsFor({lat: D.lat, lon: D.lon, tz, date, kinds, min: {vis: 0, ceil: 0, gust: 99}}).map(pr => {
       const hours = [];
       for (let t = Math.floor(pr.start / HOUR) * HOUR; t < pr.end; t += HOUR) {
@@ -319,7 +319,7 @@
     return {dest: D.id, periods, models: ok.map(m => m.model)};
   }
 
-  const verdict = p => (p == null ? 'Pas de données' : p >= 70 ? 'Favorable' : p >= 40 ? 'Incertain' : 'Défavorable');
+  const verdict = p => (p == null ? 'No data' : p >= 70 ? 'Favourable' : p >= 40 ? 'Uncertain' : 'Unfavourable');
 
   g.FIT_FORECAST = {dayOutlook, ifrOutlook, periodsFor, civilTwilight, sunriseSunset, crosswind, verdict, localDate, localHm, addDays, MODELS, SERA_NIGHT};
 })(globalThis);
