@@ -45,6 +45,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
     <g transform="translate(348 162)"><g class="sp-plane"><path d="M0,-40 C4,-40 6,-34 6,-26 L6,-8 L40,8 L40,15 L6,6 L5,26 L16,34 L16,39 L0,35 L-16,39 L-16,34 L-5,26 L-6,6 L-40,15 L-40,8 L-6,-8 L-6,-26 C-6,-34 -4,-40 0,-40 Z" fill="#ffbd59" transform="rotate(45) scale(1.1)"/></g></g>
   </svg>
   <div class="sp-t">Flight Instructor <b>tools</b></div>
+  <div class="sp-by">made by Facorat Company</div>
 </div>
 </div>
 <script>
@@ -65,6 +66,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 #splash .sp-ring{transform-origin:256px 256px;animation:spRing 1s cubic-bezier(.2,.7,.2,1) both}
 #splash .sp-fi{animation:spFade .5s .15s ease-out both}
 #splash .sp-plane{animation:spFly .85s .3s cubic-bezier(.2,.7,.2,1) both}
+#splash .sp-by{margin-top:-8px;color:rgba(255,255,255,.75);font:400 12px/1.2 Inter,system-ui,sans-serif;letter-spacing:.08em;animation:spTxt .5s .9s ease-out both}
 #splash .sp-t{color:#fff;font:300 19px/1.2 Inter,system-ui,sans-serif;letter-spacing:.04em;animation:spTxt .5s .7s ease-out both}
 #splash .sp-t b{color:#ffbd59;font-weight:600}
 @keyframes spRing{from{transform:rotate(-120deg) scale(.6);opacity:0}to{transform:none;opacity:.9}}
@@ -116,7 +118,8 @@ details.info>summary::-webkit-details-marker{display:none}details.info>summary s
 @media (min-width:1000px){
   body{padding-bottom:0;padding-left:224px}
   nav.tabs{top:0;bottom:0;left:0;right:auto;width:224px;display:flex;flex-direction:column;gap:2px;padding:16px 10px;background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:none}
-  nav.tabs::before{content:'Flight Instructor tools';font-weight:700;font-size:14px;white-space:nowrap;color:var(--ink);padding:4px 12px 14px 46px;background:url(icon-192.png) 10px 0/28px 28px no-repeat;min-height:28px;line-height:24px}
+  nav.tabs::before{content:'Flight Instructor tools';order:-2;font-weight:700;font-size:14px;white-space:nowrap;color:var(--ink);padding:4px 12px 0 46px;background:url(icon-192.png) 10px 4px/28px 28px no-repeat;min-height:20px;line-height:20px}
+  nav.tabs::after{content:'made by Facorat Company';order:-1;font-size:11px;letter-spacing:.03em;color:var(--mute);padding:0 12px 14px 46px;line-height:14px;white-space:nowrap}
   nav.tabs a{flex-direction:row;justify-content:flex-start;gap:12px;height:44px;padding:0 12px;border-radius:8px;font-size:15px;letter-spacing:0}
   nav.tabs a:hover{background:var(--bg);color:var(--ink)}
   nav.tabs a.navset{display:flex}
@@ -2797,7 +2800,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v59</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v60</p>`;
 }
 
 
