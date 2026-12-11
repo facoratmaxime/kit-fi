@@ -146,6 +146,24 @@
     if (wc != null && BAD_CODES[wc]) r.push({k: BAD_CODES[wc], t: BAD_CODES[wc]});
     return r;
   }
+  // Club mission limits (Canavia WeSee): day VFR minima plus mean wind, gust, gust spread and crosswind limits
+  // rule = {vis, ceil, maxWind, maxGust, maxGustSpread, maxCrosswind, rwys}
+  function missionIssues(h, i, rule) {
+    const r = hourIssues(h, i, {vis: rule.vis, ceil: rule.ceil, gust: 999});
+    const wind = at(h, 'wind_speed_10m', i), gust = at(h, 'wind_gusts_10m', i), dir = at(h, 'wind_direction_10m', i);
+    if (wind != null && wind > rule.maxWind) r.push({k: 'wind', t: `wind ${Math.round(wind)} kt`});
+    if (gust != null && gust > rule.maxGust) r.push({k: 'gusts', t: `gusts ${Math.round(gust)} kt`});
+    if (gust != null && wind != null && gust - wind > rule.maxGustSpread) r.push({k: 'gust spread', t: `gust spread ${Math.round(gust - wind)} kt`});
+    if (wind != null && dir != null) {
+      const x = crosswind(dir, wind, rule.rwys);
+      if (x.cross > rule.maxCrosswind) r.push({k: 'crosswind', t: `crosswind ${Math.round(x.cross)} kt`});
+    }
+    return r;
+  }
+  function missionPeriod({lat, lon, date, rule}) {
+    const tw = civilTwilight(lat, lon, date);
+    return {id: rule.id, label: rule.label, start: tw.dawn, end: tw.dusk, min: rule};
+  }
   function circuitPeriods({lat, lon, tz, date, kinds, rule}) {
     return periodsFor({lat, lon, tz, date, kinds, min: {vis: 0, ceil: 0, gust: 999}}).map(p => ({...p,
       min: p.night ? {circuit: rule.circuit, vis: Math.max(rule.vis, SERA_NIGHT.vis), ceil: SERA_NIGHT.ceil} : {circuit: rule.circuit, vis: rule.vis, ceil: 0}}));
@@ -193,14 +211,15 @@
   }
 
   // Outlook of one local date, period by period
-  async function dayOutlook({lat, lon, tz, date, kinds, min, solo, circuit, fetchFn}) {
+  async function dayOutlook({lat, lon, tz, date, kinds, min, solo, circuit, missions, fetchFn}) {
     const res = await Promise.allSettled(MODELS.map(m => fetchModel(lat, lon, m, fetchFn)));
     const ok = res.filter(x => x.status === 'fulfilled').map(x => x.value);
     if (!ok.length) throw new Error('No weather model available');
     const periods = periodsFor({lat, lon, tz, date, kinds, min}).map(p => evaluate(ok, p));
     const soloRes = solo ? evaluate(ok, soloPeriod({lat, lon, date, rule: solo}), soloIssues) : null;
     const circ = circuit ? circuitPeriods({lat, lon, tz, date, kinds, rule: circuit}).map(p => evaluate(ok, p, circuitIssues)) : null;
-    return {date, periods, solo: soloRes, circuit: circ, models: ok.map(m => m.model)};
+    const miss = missions ? missions.map(rule => evaluate(ok, missionPeriod({lat, lon, date, rule}), missionIssues)) : null;
+    return {date, periods, solo: soloRes, circuit: circ, missions: miss, models: ok.map(m => m.model)};
   }
 
   // ---------- IFR planning (Part-NCO) ----------

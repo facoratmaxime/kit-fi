@@ -142,7 +142,8 @@ details.info>summary::-webkit-details-marker{display:none}details.info>summary s
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-right:4px}
 .rv{display:grid;grid-template-columns:1.4em minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line);font-size:15px}
 .rvs{font-weight:700}.rvs.ok{color:var(--ok)}.rvs.ko{color:var(--warn)}.rvs.wait{color:var(--mute)}
-.exh{font-weight:600}.exs>span:nth-child(2){padding-left:12px}.ex.exs{border-top-style:dashed}.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:6px}.links a{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;border-radius:12px;background:var(--bg);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;line-height:1.2}.links a:active{opacity:.7}.links img{width:18px;height:18px;border-radius:4px;flex:none}.links span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exh{font-weight:600}.exs>span:nth-child(2){padding-left:12px}.ex.exs{border-top-style:dashed}.acr{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}.ach{margin:12px 0 2px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:6px}.links a{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;border-radius:12px;background:var(--bg);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;line-height:1.2}.links a:active{opacity:.7}.links img{width:18px;height:18px;border-radius:4px;flex:none}.links span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ex{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
 .exb{display:flex;gap:4px}.exb button{min-width:44px;padding:6px}.exb button.on.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.exb button.on.ko{background:#d23b2b;color:#fff;border-color:#d23b2b}
 .hw{padding:8px 0;border-top:1px solid var(--line)}.hw:first-of-type{border-top:0}
@@ -218,7 +219,7 @@ ul.fx{margin:6px 0 0;padding-left:18px;font-size:14px}ul.fx li{margin:2px 0}
 .chip button{min-height:32px;padding:2px 10px;border:0;background:none;color:var(--mute)}
 </style>
 
-<script src="forecast.js?v=30"></script>
+<script src="forecast.js?v=31"></script>
 <script>
 {
 // ---------- Constants ----------
@@ -404,6 +405,44 @@ async function shareText(title, text) {
 }
 
 // ---------- State ----------
+// Planning performance profiles (ForeFlight-style), fuel in litres per hour. Rounded, cautious values
+// derived from manufacturer figures; to be checked against each POH. [TAS kt, L/h, ft/min]
+const AC_PERF = [
+  {type: 'C172S G1000', fleet: 'Astonfly (F-GVBV, F-HAEC, F-HAPD, F-HFPH, F-HIJI, F-HONG, F-HUNY, F-HOGY, F-HLEX, F-HEEL, F-HINE, F-HLAG, F-HOLK, F-HOOL, F-HUEL)', climb: [80, 40, 600], cruise: [115, 36], descent: [120, 25, 500]},
+  {type: 'Diamond DA42 NG (2 engines, Jet A-1)', fleet: 'Astonfly (F-GYGM, F-HIDY, F-GNTS, F-HVES, F-HGAF, F-HLIN, F-HING, F-HLIC, F-HCLA, F-GIPU)', climb: [90, 60, 800], cruise: [150, 50], descent: [155, 30, 500]},
+  {type: 'Tecnam P2008 JC', fleet: 'Canavia (EC-OCY, EC-OCZ, EC-OII, EC-NJF, EC-NQG, EC-NUV)', climb: [70, 25, 700], cruise: [105, 17], descent: [110, 12, 500]},
+  {type: 'Tecnam P2008 JC NG', fleet: 'Canavia (EC-OYT, EC-OYS)', climb: [70, 22, 700], cruise: [108, 14], descent: [110, 10, 500]},
+  {type: 'Tecnam P2006T (2 engines)', fleet: 'Canavia (EC-ORF, EC-OAD, EC-MZZ)', climb: [85, 38, 800], cruise: [135, 30], descent: [140, 20, 500]},
+  {type: 'Tecnam P2010 180 hp', fleet: 'Canavia (D-EVWW)', climb: [85, 50, 650], cruise: [125, 36], descent: [130, 25, 500]},
+  {type: 'Pipistrel Virus SW 121', fleet: 'Canavia (F-HATI)', climb: [80, 25, 800], cruise: [120, 18], descent: [125, 12, 500]},
+  {type: 'Cessna 150M', fleet: 'Canavia (EC-CUC)', climb: [70, 22, 500], cruise: [95, 21], descent: [100, 15, 500]},
+  {type: 'Robin DR400-120', fleet: 'ACV (F-GUXI)', climb: [70, 28, 500], cruise: [105, 25], descent: [110, 18, 500]},
+  {type: 'Robin DR400-140B', fleet: 'Paris.aero (F-GXGL)', climb: [75, 38, 650], cruise: [115, 32], descent: [120, 22, 500]},
+  {type: 'Robin DR400-160', fleet: 'ACV (F-GDKL)', climb: [75, 38, 650], cruise: [120, 33], descent: [125, 22, 500]},
+  {type: 'Robin DR400-180', fleet: 'ACV (F-BVMC)', climb: [80, 45, 750], cruise: [125, 38], descent: [130, 25, 500]},
+  {type: 'Sonaca S200', fleet: 'ACV (F-HCYR, F-HVRS)', climb: [75, 27, 600], cruise: [110, 22], descent: [115, 14, 500]}
+];
+const AC_PERF_V1 = [
+  {type: 'C172S G1000', fleet: 'Astonfly', climb: [80, 40, 600], cruise: [115, 36], descent: [120, 25, 500]},
+  {type: 'Tecnam P2008 JC', fleet: 'Canavia', climb: [70, 25, 700], cruise: [105, 17], descent: [110, 12, 500]},
+  {type: 'Tecnam P2006T (2 engines)', fleet: 'Canavia', climb: [85, 38, 800], cruise: [135, 30], descent: [140, 20, 500]},
+  {type: 'Pipistrel Virus SW 121', fleet: 'Canavia F-HATI', climb: [80, 25, 800], cruise: [120, 18], descent: [125, 12, 500]},
+  {type: 'Reims F150M', fleet: 'Canavia', climb: [70, 22, 500], cruise: [95, 21], descent: [100, 15, 500]},
+  {type: 'Tecnam P2010 180 hp', fleet: 'Canavia', climb: [85, 50, 650], cruise: [125, 36], descent: [130, 25, 500]},
+  {type: 'Robin DR400-120', fleet: 'ACV F-GUXI', climb: [70, 28, 500], cruise: [105, 25], descent: [110, 18, 500]},
+  {type: 'Robin DR400-140B', fleet: 'Paris.aero F-GXGL', climb: [75, 38, 650], cruise: [115, 32], descent: [120, 22, 500]},
+  {type: 'Robin DR400-160', fleet: 'ACV F-GDKL', climb: [75, 38, 650], cruise: [120, 33], descent: [125, 22, 500]},
+  {type: 'Robin DR400-180', fleet: 'ACV F-BVMC', climb: [80, 45, 750], cruise: [125, 38], descent: [130, 25, 500]},
+  {type: 'Sonaca S200', fleet: 'ACV F-HCYR, F-HVRS', climb: [75, 27, 600], cruise: [110, 22], descent: [115, 14, 500]}
+];
+const acLine = a => `${a.type} | ${a.fleet} | ${a.climb.join('/')} | ${a.cruise.join('/')} | ${a.descent.join('/')}`;
+function acParse(txt) {
+  return txt.split('\n').map(l => {
+    const f = l.split('|').map(x => x.trim()); if (f.length < 5 || !f[0]) return null;
+    const n = x => x.split('/').map(v => +v.replace(',', '.') || 0);
+    return {type: f[0], fleet: f[1], climb: n(f[2]).concat(0, 0, 0).slice(0, 3), cruise: n(f[3]).concat(0, 0).slice(0, 2), descent: n(f[4]).concat(0, 0, 0).slice(0, 3)};
+  }).filter(Boolean);
+}
 // Quick links on the home page. Only links without keys or passwords live in the code (public repo);
 // shared folders with an authkey or a password are pasted in Settings and travel with the Drive sync.
 const LINK_DEFAULTS = [
@@ -411,7 +450,8 @@ const LINK_DEFAULTS = [
   {name: 'Canavia FL', url: 'https://canavia.flightlogger.net/'},
   {name: 'Aerogest', url: 'https://online.aerogest.fr/home/index'},
   {name: 'OpenFlyers ACV', url: 'https://openflyers.com/acv/?tabId=k1bvi2cepmxj5dhrh'},
-  {name: 'Webmanuals', url: 'https://clairgroup.webmanuals.aero/login'}
+  {name: 'Webmanuals', url: 'https://clairgroup.webmanuals.aero/login'},
+  {name: 'WeSee GCLB', url: 'https://canavia.ftomanager.com/wesee/'}
 ];
 function defaults() {
   return {
@@ -495,6 +535,14 @@ function migrate(s) {
   }
   if (!Array.isArray(s.deadlines)) s.deadlines = DL_DEFAULTS.map((name, i) => ({id: 'dl' + i, name, date: '', note: ''}));
   if (!Array.isArray(s.links)) s.links = LINK_DEFAULTS.map(x => ({...x}));
+  if (!s.linksWesee) { if (!s.links.some(l => /wesee/.test(l.url))) s.links.push({name: 'WeSee GCLB', url: 'https://canavia.ftomanager.com/wesee/'}); s.linksWesee = 1; }
+  if (!Array.isArray(s.acPerf)) s.acPerf = JSON.parse(JSON.stringify(AC_PERF));
+  if ((s.acVer || 1) < 2) {
+    // v63: DA42 and P2008 JC NG added, registrations completed; untouched default lists are replaced, edited ones only gain the new types
+    if (JSON.stringify(s.acPerf) === JSON.stringify(AC_PERF_V1)) s.acPerf = JSON.parse(JSON.stringify(AC_PERF));
+    else for (const a of AC_PERF) if (!s.acPerf.some(x => x.type === a.type)) s.acPerf.push(JSON.parse(JSON.stringify(a)));
+    s.acVer = 2;
+  }
   if (!s.wx.origin) s.wx.origin = 'LFPN';
   if (!s.wx.speed) s.wx.speed = 100;
   for (const c of s.clients) {
@@ -1432,12 +1480,21 @@ function calcNext(el) {
 }
 
 // ---------- VFR outlook by period for each base (Open-Meteo models) ----------
+// Canavia mission limits, from the WeSee wind tool (canavia.ftomanager.com/wesee, config of 11 Dec 2026).
+// Runway headings 073/253 true (not yet checked against the AIP by WeSee). Tailwind limits do not apply here: the best runway is used.
+const WESEE_URL = 'https://canavia.ftomanager.com/wesee/';
+const CANAVIA_MISSIONS = [
+  {id: 'solo', label: 'Student solo', maxWind: 20, maxGust: 20, maxGustSpread: 10, maxCrosswind: 10, maxTailwind: 8},
+  {id: 'intro', label: 'Introductory / discovery flights', maxWind: 20, maxGust: 20, maxGustSpread: 10, maxCrosswind: 10, maxTailwind: 10},
+  {id: 'circuits', label: 'Touch-and-go / circuit training', maxWind: 30, maxGust: 30, maxGustSpread: 10, maxCrosswind: 17, maxTailwind: 15}
+];
+const missionRules = cfg => cfg.missions ? CANAVIA_MISSIONS.map(m => ({...m, vis: S.wx.min.vis, ceil: S.wx.min.ceil, rwys: [73, 253]})) : null;
 const FC_SITES = {
   astonfly: {client: 'Astonfly', title: 'Astonfly flight outlook', ad: 'LFPN', name: 'Toussus-le-Noble', lat: 48.7519, lon: 2.1061, tz: 'Europe/Paris',
     kinds: ['morning', 'afternoon', 'night'], notify: true, solo: true, rwys: [70, 250],
     circuitVis: 1500, circuitRule: 'France, espace G sous 3 000 ft AMSL : visi en vol ≥ 1 500 m à Vi ≤ 140 kt'},
   canavia: {client: 'Canavia', title: 'Canavia flight outlook', ad: 'GCLB', name: 'Maspalomas – El Berriel', lat: 27.7825, lon: -15.5072, tz: 'Atlantic/Canary',
-    kinds: ['morning', 'afternoon', 'night'],
+    kinds: ['morning', 'afternoon', 'night'], missions: true,
     circuitVis: 5000, circuitRule: 'Espagne, espace G sous 3 000 ft AMSL : visi en vol ≥ 5 km (la réduction à 1 500 m n’y est pas ouverte aux vols d’instruction sans autorisation)'}
 };
 // ---------- Weather API cache: one download serves every day, base and setting; the last copy is used offline ----------
@@ -1495,7 +1552,7 @@ async function loadOutlook(site, quiet) {
   const key = fcKey(site);
   try {
     const solo = cfg.solo ? soloRule(cfg) : null, tf = trackedFetch();
-    const r = await FIT_FORECAST.dayOutlook({lat: cfg.lat, lon: cfg.lon, tz: cfg.tz, date: fcDate(site), kinds: cfg.kinds, min: S.wx.min, solo, circuit: circuitRule(site), fetchFn: tf.fn});
+    const r = await FIT_FORECAST.dayOutlook({lat: cfg.lat, lon: cfg.lon, tz: cfg.tz, date: fcDate(site), kinds: cfg.kinds, min: S.wx.min, solo, circuit: circuitRule(site), missions: missionRules(cfg), fetchFn: tf.fn});
     fcCache[site] = {t: tf.dataTime(), checked: Date.now(), key, r};
     try { localStorage.setItem(OUTKEY, JSON.stringify(fcCache)); } catch (e) {}
   } catch (e) {
@@ -1555,6 +1612,30 @@ function soloCard(r, cfg) {
       ${SOLO_CHECKS.map((c, i) => `<label class="chk"><input type="checkbox" data-sc="${i}"${ui.soloChk.has(i) ? ' checked' : ''}> ${esc(c)}</label>`).join('')}
       <p class="muted">A student who doesn’t flare, doesn’t go around on their own (traffic) or flies an unstabilised approach does not go solo. The checklist resets when the app is closed.</p>
     </details>
+  </div>`;
+}
+
+// Canavia missions (WeSee limits): one row per mission over the day (civil twilight to civil twilight)
+function missionCard(r, cfg) {
+  if (!r.missions) return '';
+  const tz = cfg.tz, hm = t => FIT_FORECAST.localHm(t, tz);
+  const rows = r.missions.map(pr => {
+    const p = pr.p, m = pr.min, cls = p == null ? 'v-na' : p >= 70 ? 'v-ok' : p >= 40 ? 'v-mid' : 'v-ko';
+    const byReason = {};
+    for (const h of pr.hours) for (const k of Object.keys(h.issues)) (byReason[k] = byReason[k] || []).push(h.t);
+    return `<div style="margin-top:10px">
+      <div class="top"><b>${esc(pr.label)}</b><span class="pct">${p == null ? '—' : p + '%'}</span></div>
+      <span class="verdict ${cls}">${p == null ? 'No data' : p >= 70 ? 'Within limits' : p >= 40 ? 'Uncertain' : 'Outside limits'}</span>
+      <span class="muted"> wind ${m.maxWind} · gust ${m.maxGust} (+${m.maxGustSpread}) · crosswind ${m.maxCrosswind} · tailwind ${m.maxTailwind} kt</span>
+      ${pr.hours.length ? `<div class="hrs" style="grid-template-columns:repeat(${pr.hours.length},minmax(0,1fr))">${pr.hours.map(h => `<div title="${h.p == null ? 'no data' : Math.round(h.p * 100) + '% of models within limits'}"><i class="${h.p == null ? 'n' : h.p >= 0.75 ? 'g' : h.p >= 0.5 ? 'a' : 'r'}"></i>${new Date(h.t).toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit'}).replace(/\D/g, '')}</div>`).join('')}</div>` : ''}
+      ${pr.best ? `<p style="margin:6px 0 0">Best slot: <b>${hm(pr.best.a)}–${hm(pr.best.b)}</b></p>` : ''}
+      ${Object.keys(byReason).length ? `<ul class="fx">${Object.entries(byReason).map(([k, ts]) => `<li>${esc(k[0].toUpperCase() + k.slice(1))} : ${esc(hourRanges(ts, tz))}</li>`).join('')}</ul>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="card" style="border-color:var(--acc)">
+    <div class="top" style="margin-top:0"><h3>Canavia missions</h3><a href="${WESEE_URL}" target="_blank" rel="noopener" class="muted">WeSee live ›</a></div>
+    ${rows}
+    ${info(`Limits from Canavia’s WeSee wind tool (mission settings), applied to the forecast models over the day, with the day VFR minima of the Weather tab (vis ≥ ${dec(S.wx.min.vis)} m, ceiling ≥ ${dec(S.wx.min.ceil)} ft). Crosswind on the runway with the most headwind (073°/253° true): the tailwind limit only matters if that runway can’t be used. WeSee also watches the windshear boundary (27 kt) moving towards the field, and the live runway stations: check them on WeSee before the flight.`)}
   </div>`;
 }
 
@@ -1622,7 +1703,7 @@ function viewForecast(site) {
   if (ifr) return head + viewIfr(site);
   return head + `<p class="muted" style="margin:8px 0 0"><b>${esc(cfg.ad)} ${esc(cfg.name)}</b> · ${esc(dayLabel(fcDate(site)))} · ${tzName}</p>
   ${ol.error[site] ? `<p class="warn">${esc(ol.error[site])}</p>` : ''}
-  ${c ? `<div class="fcgrid">${(cfg.solo ? soloCard(c.r, cfg) : '') + circuitCard(c.r, site) + c.r.periods.map(pr => periodCard(pr, cfg.tz)).join('')}</div>` : `<div class="card muted">${busy ? 'Computing…' : 'No forecast for this day yet.'}</div>`}
+  ${c ? `<div class="fcgrid">${(cfg.solo ? soloCard(c.r, cfg) : '') + missionCard(c.r, cfg) + circuitCard(c.r, site) + c.r.periods.map(pr => periodCard(pr, cfg.tz)).join('')}</div>` : `<div class="card muted">${busy ? 'Computing…' : 'No forecast for this day yet.'}</div>`}
   ${info(`<p>Morning: start of civil twilight to 13:00 · afternoon: 13:00 to end of civil twilight · night: end of evening civil twilight to start of morning civil twilight (SERA definition). Green: at least 75% of models in VFR${c ? ` · models used: ${c.r.models.length}/4 · data ${esc(ago(c.t))}${Date.now() - c.t > 3 * 3600e3 ? ' (last offline copy)' : ''}` : ''}.</p><p>Day: minima from the Weather tab (vis ≥ ${dec(S.wx.min.vis)} m, ceiling ≥ ${dec(S.wx.min.ceil)} ft, wind ≤ ${dec(S.wx.min.gust)} kt). Météo-France, ICON, ECMWF and GFS forecasts via Open-Meteo; ceiling estimated from low cloud cover and the temperature / dew point spread. Indicative: confirm with the TAF and the official briefing.</p>`)}
   ${cfg.notify ? `<div class="card">
     <h3>Morning notification</h3>
@@ -1714,12 +1795,31 @@ function viewIfr(site) {
 // ---------- Tools: flight time calculator and red night light ----------
 function viewTools() {
   const t = ui.tool;
-  const TOOLS = [['heures', 'Hours'], ['light', 'Red light'], ['dl', 'Expiries'], ['reval', 'Revalidation'], ['wb', 'W&B'], ['perf', 'Performance'], ['exam', 'Examen PPL']];
-  const views = {heures: viewCalc, light: viewLight, dl: viewDeadlines, reval: viewReval, wb: viewWB, perf: viewPerf, exam: viewExam};
+  const TOOLS = [['heures', 'Hours'], ['light', 'Red light'], ['dl', 'Expiries'], ['reval', 'Revalidation'], ['wb', 'W&B'], ['perf', 'Performance'], ['ac', 'Aircraft'], ['exam', 'Examen PPL']];
+  const views = {heures: viewCalc, light: viewLight, dl: viewDeadlines, reval: viewReval, wb: viewWB, perf: viewPerf, ac: viewAircraft, exam: viewExam};
   return `<div class="seg toolseg" role="radiogroup" aria-label="Tool">
       ${TOOLS.map(([v, l]) => `<label><input type="radio" name="tool" value="${v}"${t === v ? ' checked' : ''}><span>${l}${v === 'dl' && dlUrgent() ? ' •' : ''}</span></label>`).join('')}
     </div>
     ${(views[t] || viewCalc)()}`;
+}
+
+// Planning performance profiles, laid out like ForeFlight's profile screen
+function viewAircraft() {
+  const L = S.acPerf || [];
+  const row = (k, v) => `<div class="acr"><span class="muted">${k}</span><b>${v}</b></div>`;
+  return `<div class="top"><h2>Aircraft</h2></div>
+  <p class="muted" style="margin:4px 0 0">Performance profiles for flight planning (ForeFlight, SkyDemon). Fuel in litres per hour.</p>
+  <div class="fcgrid">${L.map(a => `<div class="card"><h3 style="margin:0">${esc(a.type)}</h3><span class="muted">${esc(a.fleet || '')}</span>
+    <h4 class="ach">Climb</h4>${row('TAS', a.climb[0] + ' kt')}${row('Fuel', dec(a.climb[1]) + ' L/h')}${row('Rate', a.climb[2] + ' ft/min')}
+    <h4 class="ach">Cruise</h4>${row('TAS', a.cruise[0] + ' kt')}${row('Fuel', dec(a.cruise[1]) + ' L/h')}
+    <h4 class="ach">Descent</h4>${row('TAS', a.descent[0] + ' kt')}${row('Fuel', dec(a.descent[1]) + ' L/h')}${row('Rate', a.descent[2] + ' ft/min')}
+  </div>`).join('')}</div>
+  ${info('Rounded, cautious planning values derived from manufacturer figures (cruise near 75% power at low altitude, average climb rate to about 5,000 ft, full-power climb fuel, 500 ft/min descent). Check them against each aircraft’s POH and the club or ATO figures.')}
+  <details class="card set" data-sec="acedit"${secOpen('acedit')}><summary><div><h3>Edit profiles</h3><span class="muted">${L.length} type${L.length !== 1 ? 's' : ''}</span></div></summary>
+    <label for="s_ac">One per line: type | aircraft | climb TAS/fuel/rate | cruise TAS/fuel | descent TAS/fuel/rate</label>
+    <textarea id="s_ac" rows="12" spellcheck="false" style="font-size:12px">${esc(L.map(acLine).join('\n'))}</textarea>
+    <div class="bar"><button data-act="acReset">Reset to default values</button></div>
+  </details>`;
 }
 
 function viewLight() {
@@ -2820,7 +2920,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v61</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v64</p>`;
 }
 
 
@@ -2951,6 +3051,7 @@ const ACT = {
   },
   gcalSync() { gcalSync(); },
   syncNow() { gcalSync(); },
+  acReset() { if (!confirm('Reset all aircraft profiles to the default values?')) return; S.acPerf = JSON.parse(JSON.stringify(AC_PERF)); save(); render(); },
   homeLinks() { ui.open.add('links'); location.hash = '#reglages'; },
   nightInfo(i) {
     const x = NIGHT_SITES[i]; if (!x || !window.FIT_FORECAST) return;
@@ -3195,6 +3296,7 @@ document.addEventListener('change', e => {
   if (t.id === 'm_speed') { const n = parseInt(t.value, 10); if (n >= 40) { S.wx.speed = n; save(); render(); } }
   if (t.dataset.mf) { const n = parseInt(t.value, 10); if (n >= 0) { S.wx.min[t.dataset.mf] = n; save(); render(); } }
   if (t.id === 's_wxkey') { S.wx.key = t.value.trim(); wxCache.t = 0; save(); toast('Key saved'); }
+  if (t.id === 's_ac') { S.acPerf = acParse(t.value); save(); toast('Profiles saved'); render(); }
   if (t.id === 's_links') {
     S.links = t.value.split('\n').map(x => { const i = x.indexOf('='); if (i < 0) return null; const name = x.slice(0, i).trim(), url = x.slice(i + 1).trim(); return name && /^https?:\/\//i.test(url) ? {name, url} : null; }).filter(Boolean);
     save(); toast('Links saved');
