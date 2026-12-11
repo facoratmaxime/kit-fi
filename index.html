@@ -49,7 +49,9 @@ nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::a
 </style>
 <style>
 .clocks{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--ink);color:var(--bg);padding:max(6px,env(safe-area-inset-top)) 8px 6px;text-align:center}
-.clocks div{min-width:0}.clocks small{display:block;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clocks{position:sticky}.clocks div{min-width:0}
+#syncChip{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:36px;min-width:36px;padding:4px 6px;border:0;background:transparent;color:inherit;font-size:16px;line-height:1}
+#syncChip .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:2px;vertical-align:middle}.clocks small{display:block;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .clocks b{font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .nights{position:sticky;top:var(--clk-h,52px);z-index:3;background:var(--card);border-bottom:1px solid var(--line);padding:6px 12px}
 .night{display:grid;grid-template-columns:20px 44px minmax(0,1fr) auto;gap:6px;align-items:center;font-size:14px;line-height:1.3;max-width:760px;margin:0 auto}
@@ -60,6 +62,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::a
   <div><small>UTC</small><b id="clkUtc">--:--</b></div>
   <div><small id="clkCnyL">Canaries</small><b id="clkCny">--:--</b></div>
   <div><small id="clkParL">Paris</small><b id="clkPar">--:--</b></div>
+  <button id="syncChip" data-act="syncNow" hidden aria-label="Synchroniser avec Google"></button>
 </div>
 <div class="nights" id="nights" aria-label="Nuit aéronautique"></div>
 <main id="app"><p class="muted">Chargement…</p></main>
@@ -419,7 +422,13 @@ function saveRaw() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch (e) { toast('Enregistrement impossible sur cet appareil'); }
 }
-function save() { S.savedAt = Date.now(); saveRaw(); }
+let autoSyncTimer = null;
+function save() {
+  S.savedAt = Date.now(); saveRaw();
+  clearTimeout(autoSyncTimer);
+  autoSyncTimer = setTimeout(() => { if (typeof gcalSync === 'function') gcalSync(true); }, 5000);
+  if (typeof syncChip === 'function') syncChip();
+}
 const client = id => S.clients.find(c => c.id === id);
 const clientName = id => (client(id) || {name: '?'}).name;
 
@@ -1660,7 +1669,10 @@ function redOff() {
 }
 
 // The wake lock is dropped when the app goes to the background: take it again on return
-document.addEventListener('visibilitychange', () => { if (red.el && document.visibilityState === 'visible') keepAwake(); });
+document.addEventListener('visibilitychange', () => {
+  if (red.el && document.visibilityState === 'visible') keepAwake();
+  if (document.visibilityState === 'visible' && Date.now() - (S.driveAt || 0) > 120e3) gcalSync(true);
+});
 // Leaving fullscreen with the system back gesture also switches the light off
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && red.el) redOff(); });
 
@@ -2144,6 +2156,8 @@ const pad3 = n => String(n).padStart(3, '0');
 // ---------- Google Calendar (read-only, Google Identity Services token in the browser; events kept offline) ----------
 const GSI_URL = 'https://accounts.google.com/gsi/client';
 let gTok = null, gsiLoading = null;
+try { const t = JSON.parse(localStorage.getItem('kitfi.gtok')); if (t && t.exp > Date.now() + 60e3) gTok = t; } catch (e) {}
+const tokValid = () => !!(gTok && gTok.exp > Date.now() + 60e3);
 function loadGsi() {
   if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
   return gsiLoading = gsiLoading || new Promise((ok, ko) => { const s = document.createElement('script'); s.src = GSI_URL; s.async = true; s.onload = ok; s.onerror = () => { gsiLoading = null; ko(new Error('Google injoignable (réseau ?)')); }; document.head.appendChild(s); });
@@ -2154,16 +2168,17 @@ function gcalToken() {
   return loadGsi().then(() => new Promise((ok, ko) => {
     const c = google.accounts.oauth2.initTokenClient({client_id: S.brief.gcal.clientId, include_granted_scopes: true,
       scope: 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata',
-      callback: r => { if (r.error) return ko(new Error(r.error_description || r.error)); gTok = {token: r.access_token, scope: r.scope || '', exp: Date.now() + (+r.expires_in || 3600) * 1000}; ok(gTok.token); },
+      callback: r => { if (r.error) return ko(new Error(r.error_description || r.error)); gTok = {token: r.access_token, scope: r.scope || '', exp: Date.now() + (+r.expires_in || 3600) * 1000}; try { localStorage.setItem('kitfi.gtok', JSON.stringify(gTok)); } catch (e) {} ok(gTok.token); },
       error_callback: e => ko(new Error(e && e.type === 'popup_closed' ? 'Connexion annulée' : 'Connexion Google refusée'))});
     c.requestAccessToken({prompt: S.brief.gcal.ok ? '' : 'consent'});
   }));
 }
 const gcalState = {busy: false, error: ''};
-async function gcalSync() {
+async function gcalSync(quiet) {
   const G = S.brief.gcal;
+  if (quiet && (!tokValid() || gcalState.busy || navigator.onLine === false)) return;
   if (!G.clientId) { gcalState.error = 'Renseigne l’identifiant client Google dans Réglages › Agenda.'; render(); return; }
-  gcalState.busy = true; gcalState.error = ''; render();
+  gcalState.busy = true; gcalState.error = ''; if (!quiet) render(); syncChip();
   try {
     const tok = await gcalToken(), H = {Authorization: 'Bearer ' + tok};
     const lr = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader', {headers: H});
@@ -2185,12 +2200,17 @@ async function gcalSync() {
     G.events = events.sort((a, b) => a.start.localeCompare(b.start)); G.t = Date.now(); G.ok = true;
     saveRaw();
     if (hasScope('drive.appdata')) {
-      try { driveState.msg = await driveSync(H); driveState.error = ''; S.driveAt = Date.now(); saveRaw(); }
-      catch (e) { driveState.error = e.message; }
+      try { driveState.msg = await driveSync(H, !quiet); driveState.error = ''; driveState.conflict = false; S.driveAt = Date.now(); saveRaw(); }
+      catch (e) { if (e.message === 'conflict') { driveState.conflict = true; driveState.msg = ''; } else driveState.error = e.message; }
     } else driveState.error = 'Sauvegarde Drive non autorisée : coche l’accès Drive à la prochaine connexion Google.';
   } catch (e) { gcalState.error = e.message === 'Failed to fetch' ? 'Pas de réseau : agenda de la dernière synchronisation.' : e.message; }
-  gcalState.busy = false; render();
-  if (driveState.msg && !driveState.error) toast(driveState.msg);
+  gcalState.busy = false;
+  // An automatic sync only redraws the page when something visible changed (keeps fields being typed in)
+  if (!quiet || /récupérées/.test(driveState.msg || '') || current() === 'briefings') render();
+  syncChip();
+  if (!quiet && driveState.msg && !driveState.error) toast(driveState.msg);
+  else if (quiet && /récupérées/.test(driveState.msg || '')) toast(driveState.msg);
+  if (driveState.conflict) toast('Synchro : choix nécessaire, touche le nuage');
 }
 
 function viewBriefings() {
@@ -2407,11 +2427,24 @@ function viewPerf() {
     <p class="muted" style="margin:8px 0 0">Coefficients UK CAA Safety Sense 7c : herbe sèche ×1,20 / ×1,15, herbe mouillée ×1,30 / ×1,35, revêtue mouillée ×1,15 à l’atterrissage, pente 2 % ×1,10, vent arrière ×1,20 par tranche de 10 % de la vitesse de décollage, puis marges ×1,33 et ×1,43. Le vent de face n’est pas crédité. Si le manuel de vol donne ses propres corrections, elles priment.</p></div>`;
 }
 
+// Cloud icon in the clock bar: green = up to date, orange = changes waiting or Google sign-in needed, red = choice needed
+function syncChip() {
+  const el = document.getElementById('syncChip');
+  if (!el) return;
+  if (!S.brief.gcal.clientId) { el.hidden = true; return; }
+  el.hidden = false;
+  const pending = (S.savedAt || 0) > (S.syncedAt || 0);
+  const st = gcalState.busy ? ['#93a1ad', 'Synchronisation…'] : driveState.conflict ? ['#e53935', 'Choix nécessaire : touche pour synchroniser'] : !tokValid() ? ['#ffb26b', 'Connexion Google à renouveler : touche pour synchroniser']
+    : pending ? ['#ffb26b', 'Modifications en attente'] : ['#5fd39a', 'Synchronisé ' + (S.driveAt ? ago(S.driveAt) : '')];
+  el.innerHTML = `☁<span class="dot" style="background:${st[0]}"></span>`;
+  el.title = st[1]; el.setAttribute('aria-label', st[1]);
+}
+
 // ---------- Google Drive backup (hidden app folder, same Google sign-in as the calendar) ----------
 const DRIVE_FILE = 'fi-tools-data.json';
 const driveState = {busy: false, error: '', msg: ''};
 const hasScope = s => !!(gTok && gTok.scope && gTok.scope.includes(s));
-async function driveSync(H) {
+async function driveSync(H, interactive = true) {
   const q = encodeURIComponent(`name='${DRIVE_FILE}'`);
   const lr = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime,appProperties)`, {headers: H});
   if (!lr.ok) throw new Error(lr.status === 403 ? 'Drive refusé : active « Google Drive API » et le droit drive.appdata dans Google Cloud' : 'Drive : erreur ' + lr.status);
@@ -2440,6 +2473,7 @@ async function driveSync(H) {
   if (!(S.mfb || []).length && !S.flights.length && remoteAt) return download();
   const remoteNew = remoteAt > base, localNew = localAt > base;
   if (remoteNew && localNew) {
+    if (!interactive) throw new Error('conflict');
     return confirm(`Les données ont changé sur cet appareil et sur un autre depuis la dernière synchronisation.\n\nOK : garder celles de CET appareil (Drive sera remplacé).\nAnnuler : récupérer celles de Drive (cet appareil sera remplacé).`) ? upload() : download();
   }
   if (remoteNew) return download();
@@ -2559,7 +2593,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v39</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v40</p>`;
 }
 
 
@@ -2682,7 +2716,8 @@ const ACT = {
     render();
   },
   gcalSync() { gcalSync(); },
-  gcalForget() { if (!confirm('Oublier l’agenda synchronisé sur cet appareil ?')) return; Object.assign(S.brief.gcal, {cals: [], list: [], events: [], t: 0, ok: false}); gTok = null; save(); render(); },
+  syncNow() { gcalSync(); },
+  gcalForget() { if (!confirm('Oublier l’agenda synchronisé sur cet appareil ?')) return; Object.assign(S.brief.gcal, {cals: [], list: [], events: [], t: 0, ok: false}); gTok = null; try { localStorage.removeItem('kitfi.gtok'); } catch (e) {} save(); render(); },
   briefEv(id) { const e = (S.brief.gcal.events || []).find(x => x.id === id); if (e) { ui.brief = newBrief(e); render(); } },
   briefNew() { ui.brief = newBrief(null); render(); },
   briefClose() { ui.brief = null; render(); },
@@ -2842,7 +2877,7 @@ document.addEventListener('change', e => {
     if (k === 'dep') { const a = S.brief.ads[v] || {}; ui.brief.tosa = a.tosa || ''; }
     render();
   }
-  if (t.dataset.gc) { S.brief.gcal.clientId = t.value.trim(); gTok = null; save(); toast('Enregistré'); }
+  if (t.dataset.gc) { const v = t.value.trim(); if (v !== S.brief.gcal.clientId) { S.brief.gcal.clientId = v; gTok = null; try { localStorage.removeItem('kitfi.gtok'); } catch (e) {} } save(); toast('Enregistré'); }
   if (t.dataset.gcrole != null) { (S.brief.gcal.map = S.brief.gcal.map || {})[t.dataset.gcrole] = t.value; save(); toast('Enregistré'); }
   if (t.dataset.gcal != null) { const id = t.dataset.gcal, c = S.brief.gcal.cals; if (t.checked) { if (!c.includes(id)) c.push(id); } else c.splice(c.indexOf(id), 1); save(); }
   if (t.dataset.bt) {
@@ -2970,7 +3005,9 @@ function tickNight() {
   if (c) document.documentElement.style.setProperty('--clk-h', c.offsetHeight + 'px');
 }
 tickClocks(); tickNight();
-setInterval(() => { tickClocks(); tickNight(); }, 5000);
+setInterval(() => { tickClocks(); tickNight(); syncChip(); }, 5000);
+syncChip();
+setTimeout(() => gcalSync(true), 2500);
 setTimeout(prefetchWeather, 4000);
 window.addEventListener('online', () => setTimeout(prefetchWeather, 2000));
 
