@@ -238,7 +238,7 @@ const TYPES = ['SPIC IR', 'UPRT', 'IR', 'VFR', 'Night', 'CRI', 'PPL', 'CPL', 'Re
 // Astonfly: flat amount per flight depending on the block, given VAT included
 // Fleets (Astonfly fleet list 19-04-2024, Canavia and Paris.aero planning screens): used to spot instruction on a client aircraft without an invoice
 const ASTONFLY_FLEET = ['F-GVBV', 'F-HAEC', 'F-HAPD', 'F-HFPH', 'F-HIJI', 'F-HONG', 'F-HUNY', 'F-HOGY', 'F-HLEX', 'F-HEEL', 'F-HINE', 'F-HLAG', 'F-HOLK', 'F-HOOL', 'F-HUEL',
-  'F-GYGM', 'F-HIDY', 'F-GNTS', 'F-HVES', 'F-HGAF', 'F-HLIN', 'F-HING', 'F-HLIC', 'F-HCLA', 'F-GIPU'];
+  'F-GYGM', 'F-HIDY', 'F-GNTS', 'F-HVES', 'F-HGAF', 'F-HLIN', 'F-HING', 'F-HLIC', 'F-HCLA', 'F-GIPU', 'F-HDAB'];
 const CANAVIA_FLEET = ['F-HATI', 'EC-OCY', 'EC-OCZ', 'EC-OII', 'EC-NJF', 'EC-NQG', 'EC-NUV', 'D-EVWW', 'EC-ORF', 'EC-OAD', 'EC-MZZ', 'EC-CUC', 'EC-OYT', 'EC-OYS'];
 const PARISAERO_FLEET = ['F-GDES', 'F-BUPA', 'F-HDOV', 'F-HAQI', 'F-GTOC', 'F-HBIA', 'F-GMKM', 'F-GXGL', 'F-HADP', 'F-GMIP', 'F-HDKY', 'F-SIMU'];
 // Aircraft data: flaps, Vr, initial climb (Vx), normal climb (Vy), best glide (Vbg), in KIAS.
@@ -409,11 +409,13 @@ async function shareText(title, text) {
 // derived from manufacturer figures; to be checked against each POH. [TAS kt, L/h, ft/min]
 const AC_PERF = [
   {type: 'C172S G1000', fleet: 'Astonfly (F-GVBV, F-HAEC, F-HAPD, F-HFPH, F-HIJI, F-HONG, F-HUNY, F-HOGY, F-HLEX, F-HEEL, F-HINE, F-HLAG, F-HOLK, F-HOOL, F-HUEL)', climb: [80, 40, 600], cruise: [115, 36], descent: [120, 25, 500]},
-  {type: 'Diamond DA42 NG (2 engines, Jet A-1)', fleet: 'Astonfly (F-GYGM, F-HIDY, F-GNTS, F-HVES, F-HGAF, F-HLIN, F-HING, F-HLIC, F-HCLA)', climb: [90, 60, 800], cruise: [150, 50], descent: [155, 30, 500]},
+  {type: 'Diamond DA42 TDI (Thielert, 2 engines, Jet A-1)', fleet: 'Astonfly (F-GYGM, F-HIDY, F-GNTS, F-HVES, F-HGAF, F-HLIN, F-HING, F-HLIC, F-HCLA)', climb: [90, 48, 800], cruise: [140, 42], descent: [145, 25, 500]},
+  {type: 'Diamond DA42 NG (Austro AE300, 2 engines, Jet A-1)', fleet: 'Astonfly (F-HDAB)', climb: [90, 60, 800], cruise: [150, 50], descent: [155, 30, 500]},
   {type: 'Mudry CAP 10B', fleet: 'Astonfly (F-GIPU)', climb: [80, 50, 1000], cruise: [125, 36], descent: [130, 25, 500]},
   {type: 'Tecnam P2008 JC', fleet: 'Canavia (EC-OCY, EC-OCZ, EC-OII, EC-NJF, EC-NQG, EC-NUV)', climb: [70, 25, 700], cruise: [105, 17], descent: [110, 12, 500]},
   {type: 'Tecnam P2008 JC NG', fleet: 'Canavia (EC-OYT, EC-OYS)', climb: [70, 22, 700], cruise: [108, 14], descent: [110, 10, 500]},
-  {type: 'Tecnam P2006T (2 engines)', fleet: 'Canavia (EC-ORF, EC-OAD, EC-MZZ)', climb: [85, 38, 800], cruise: [135, 30], descent: [140, 20, 500]},
+  {type: 'Tecnam P2006T (2 engines)', fleet: 'Canavia (EC-OAD, EC-MZZ)', climb: [85, 38, 800], cruise: [135, 30], descent: [140, 20, 500]},
+  {type: 'Tecnam P2006T NG (Rotax 912 iSc, 2 engines)', fleet: 'Canavia (EC-ORF)', climb: [85, 34, 800], cruise: [135, 28], descent: [140, 18, 500]},
   {type: 'Tecnam P2010 180 hp', fleet: 'Canavia (D-EVWW)', climb: [85, 50, 650], cruise: [125, 36], descent: [130, 25, 500]},
   {type: 'Pipistrel Virus SW 121', fleet: 'Canavia (F-HATI)', climb: [80, 25, 800], cruise: [120, 18], descent: [125, 12, 500]},
   {type: 'Cessna 150M', fleet: 'Canavia (EC-CUC)', climb: [70, 22, 500], cruise: [95, 21], descent: [100, 15, 500]},
@@ -485,6 +487,7 @@ function migrate(s) {
   }
   { const pa = s.clubs.find(c => c.id === 'parisaero'); if (pa && !pa.km) pa.km = 28; }
   for (const c of s.clients || []) if (!c.fleet) c.fleet = /astonfly/i.test(c.name) ? [...ASTONFLY_FLEET] : /canavia/i.test(c.name) ? [...CANAVIA_FLEET] : [];
+  if (!s.fleetHdab) { for (const c of s.clients || []) if (/astonfly/i.test(c.name) && Array.isArray(c.fleet) && !c.fleet.includes('F-HDAB')) c.fleet.push('F-HDAB'); s.fleetHdab = 1; }
   if (!s.brief) s.brief = {types: JSON.parse(JSON.stringify(BRIEF_TYPES)), ads: JSON.parse(JSON.stringify(BRIEF_ADS)), gcal: {clientId: '', cals: [], list: [], events: [], t: 0, ok: false}};
   for (const [k, t] of Object.entries(BRIEF_TYPES)) { const u = s.brief.types[k]; if (!u) s.brief.types[k] = {...t}; else if (u.vbg == null) u.vbg = t.vbg; }
   for (const [k, a] of Object.entries(BRIEF_ADS)) if (!s.brief.ads[k]) s.brief.ads[k] = {...a};
@@ -549,6 +552,20 @@ function migrate(s) {
     for (const a of s.acPerf) if (/DA42/.test(a.type)) a.fleet = String(a.fleet || '').replace(/,\s*F-GIPU/, '');
     if (!s.acPerf.some(x => /CAP 10/.test(x.type))) s.acPerf.splice(2, 0, JSON.parse(JSON.stringify(AC_PERF.find(x => /CAP 10/.test(x.type)))));
     s.acVer = 3;
+  }
+  if (s.acVer < 4) {
+    // v66: only F-HDAB is a DA42 NG; the other Astonfly DA42 are Thielert-powered (TDI)
+    const ng = s.acPerf.find(x => /DA42 NG/.test(x.type)), def = AC_PERF.filter(x => /DA42/.test(x.type));
+    if (ng) { ng.type = def[1].type; ng.fleet = def[1].fleet; }
+    if (!s.acPerf.some(x => /DA42 TDI/.test(x.type))) s.acPerf.splice(ng ? s.acPerf.indexOf(ng) : 1, 0, JSON.parse(JSON.stringify(def[0])));
+    s.acVer = 4;
+  }
+  if (s.acVer < 5) {
+    // v67: EC-ORF is a P2006T NG
+    const old = s.acPerf.find(x => /P2006T/.test(x.type) && !/NG/.test(x.type)), ng = AC_PERF.find(x => /P2006T NG/.test(x.type));
+    if (old) old.fleet = String(old.fleet || '').replace(/EC-ORF,\s*/, '');
+    if (!s.acPerf.some(x => /P2006T NG/.test(x.type))) s.acPerf.splice(old ? s.acPerf.indexOf(old) + 1 : s.acPerf.length, 0, JSON.parse(JSON.stringify(ng)));
+    s.acVer = 5;
   }
   if (!s.wx.origin) s.wx.origin = 'LFPN';
   if (!s.wx.speed) s.wx.speed = 100;
@@ -2927,7 +2944,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v65</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v67</p>`;
 }
 
 
