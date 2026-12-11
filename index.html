@@ -139,7 +139,7 @@ details.info>summary::-webkit-details-marker{display:none}details.info>summary s
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-right:4px}
 .rv{display:grid;grid-template-columns:1.4em minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line);font-size:15px}
 .rvs{font-weight:700}.rvs.ok{color:var(--ok)}.rvs.ko{color:var(--warn)}.rvs.wait{color:var(--mute)}
-.ex{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.exh{font-weight:600}.exs>span:nth-child(2){padding-left:12px}.ex.exs{border-top-style:dashed}.ex{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
 .exb{display:flex;gap:4px}.exb button{min-width:44px;padding:6px}.exb button.on.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.exb button.on.ko{background:#d23b2b;color:#fff;border-color:#d23b2b}
 .hw{padding:8px 0;border-top:1px solid var(--line)}.hw:first-of-type{border-top:0}
 .hw .mono{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;margin:4px 0;word-break:break-word}
@@ -2445,27 +2445,44 @@ function viewReval() {
 }
 
 // ---------- Examiner: PPL(A) skill test (AMC1 FCL.235) ----------
-// Item wording from the DGAC 15FormExa form (French version of AMC1 FCL.235)
+// Item wording and order from the DGAC 15FormExa form (12.2018, French version of AMC1 FCL.235).
+// Item: [letter, text, combinable (*), 'se' = single-engine only, sub-items [[i, text]] each graded on its own row]
 const PPL_TEST = [
-  ['1', 'Opérations avant le vol et départ', [['a', 'Documentation avant le vol, NOTAM et briefing météo'], ['b', 'Calculs : masse et centrage, performances'], ['c', 'Inspection avion et entretien'], ['d', 'Procédures moteur au démarrage et après mise en route / défaillances'], ['e', 'Roulage et règles de circulation au sol, procédures avant décollage'], ['f', 'Vérifications au décollage et après décollage'], ['g', 'Procédures de départ de l’aérodrome'], ['h', 'Communications ATC : respect des instructions, procédures de radiotéléphonie']]],
-  ['2', 'Maniabilité', [['a', 'Communications ATC : respect des instructions, procédures de radiotéléphonie'], ['b', 'Vol rectiligne en palier avec variations de vitesse'], ['c', 'Montée : meilleur taux de montée / meilleure pente, virages en montée, mise en palier'], ['d', 'Virages à moyenne inclinaison (30°)'], ['e', 'Virages à grande inclinaison (45°) incluant la reconnaissance et la sortie d’un virage engagé'], ['f', 'Vol à vitesse très lente avec et sans volets'], ['g', 'Décrochage : décrochage en lisse et sortie avec utilisation de la puissance moteur ; approche du décrochage en virage à 20° d’inclinaison, en descente en configuration approche ; approche du décrochage en configuration atterrissage'], ['h', 'Descente : avec et sans puissance moteur, virages en descente (à grande inclinaison et puissance réduite), mise en palier']]],
-  ['3', 'Procédures en route', [['a', 'Planification du vol, navigation à l’estime et lecture de carte'], ['b', 'Tenue d’altitude, de cap et de vitesse'], ['c', 'Orientation, respect et actualisation des estimées, tenue à jour du log'], ['d', 'Déroutement vers un aérodrome de dégagement (planification et mise en œuvre)'], ['e', 'Utilisation des moyens de radionavigation'], ['f', 'Contrôle de la capacité élémentaire au vol aux instruments (virage de 180° en IMC simulé)'], ['g', 'Gestion du vol (vérifications, systèmes carburant et givrage carburateur, etc.)'], ['h', 'Communications ATC : respect des instructions, procédures de radiotéléphonie']]],
-  ['4', 'Procédures d’approche et d’atterrissage', [['a', 'Procédure d’arrivée sur l’aérodrome'], ['b', 'Atterrissage de précision (piste courte) par vent de travers (si les conditions le permettent)', true], ['c', 'Atterrissage sans volets', true], ['d', 'Approche en vue de l’atterrissage à puissance réduite (uniquement monomoteur)', true, 'se'], ['e', 'Posé et décollé (touch and go)'], ['f', 'Remise de gaz à basse hauteur'], ['g', 'Communications ATC : respect des instructions, procédures de radiotéléphonie'], ['h', 'Actions après le vol']]],
-  ['5', 'Procédures anormales et d’urgence', [['a', 'Panne moteur simulée après décollage (monomoteur)', false, 'se'], ['b', 'Atterrissage forcé simulé (monomoteur)', true, 'se'], ['c', 'Atterrissage de précaution simulé (monomoteur)', false, 'se'], ['d', 'Situations d’urgence et de détresse simulées'], ['e', 'Questions orales']]],
-  ['6', 'Vol asymétrique simulé et items pertinents de la QC/QT', [['a', 'Simulation de panne moteur après le décollage (à une altitude de sécurité, sauf si effectuée dans un simulateur)'], ['b', 'Vol asymétrique : approche et remise de gaz'], ['c', 'Vol asymétrique : approche et atterrissage complet'], ['d', 'Arrêt moteur volontaire et redémarrage'], ['e', 'Communications ATC : respect des instructions, procédures de radiotéléphonie, conduite du vol'], ['f', 'Items pertinents de la QC/QT : systèmes de l’avion comprenant l’utilisation du pilote automatique, pressurisation, systèmes dégivreurs et antigivreurs'], ['g', 'Questions orales']], 'me']
+  ['1', 'Opérations avant le vol et départ', [['a', 'Documentation avant le vol, NOTAM et briefing METEO'], ['b', 'Calculs : masse et centrage, performances'], ['c', 'Inspection avion et entretien'], ['d', 'Procédures moteur au démarrage et après mise en route / défaillances'], ['e', 'Roulage et règles de circulation au sol, procédures avant décollage'], ['f', 'Vérifications au décollage et après décollage'], ['g', 'Procédures de départ de l’aérodrome'], ['h', 'Communications ATC : respect des instructions, procédures de radiotéléphonie']]],
+  ['2', 'Maniabilité', [['a', 'Communications ATC : respect des instructions, procédures de radiotéléphonie'], ['b', 'Vol rectiligne en palier avec variations de vitesse'],
+    ['c', 'Montée', false, null, [['i', 'Meilleur taux de montée / meilleure pente'], ['ii', 'Virages en montée'], ['iii', 'Mise en palier']]],
+    ['d', 'Virages à moyenne inclinaison (30°)'], ['e', 'Virages à grande inclinaison (45°) incluant la reconnaissance et la sortie d’un virage engagé'], ['f', 'Vol à vitesse très lente avec et sans volets'],
+    ['g', 'Décrochage', false, null, [['i', 'Décrochage en lisse et sortie avec utilisation de la puissance moteur'], ['ii', 'Approche du décrochage en virage à 20° d’inclinaison en descente en configuration approche'], ['iii', 'Approche du décrochage en configuration atterrissage']]],
+    ['h', 'Descente', false, null, [['i', 'Avec et sans puissance moteur'], ['ii', 'Virages en descente (à grande inclinaison et puissance réduite)'], ['iii', 'Mise en palier']]]]],
+  ['3', 'Procédures en route', [['a', 'Planification du vol, navigation à l’estime et lecture de carte'], ['b', 'Tenue d’altitude, de cap et de vitesse'], ['c', 'Orientation, respect et actualisation des estimées, tenue à jour du log'], ['d', 'Déroutement vers un aérodrome de dégagement (planification et mise en oeuvre)'], ['e', 'Utilisation des moyens de radionavigation'], ['f', 'Contrôle de la capacité élémentaire au vol aux instruments (virage de 180° en IMC simulé)'], ['g', 'Gestion du vol (vérifications, systèmes carburant et givrage carburateur etc.)'], ['h', 'Communications ATC : respect des instructions, procédures de radiotéléphonie']]],
+  ['4', 'Procédures d’approche et d’atterrissage', [['a', 'Procédure d’arrivée sur l’aérodrome'], ['b', 'Atterrissage de précision (piste courte), atterrissage vent de travers (si les conditions le permettent)', true], ['c', 'Atterrissage sans volets', true], ['d', 'Approche en vue de l’atterrissage à puissance réduite (uniquement monomoteur)', true, 'se'], ['e', 'Posé et décollé (touch and go)'], ['f', 'Remise de gaz à basse hauteur'], ['g', 'Communications ATC : respect des instructions, procédures de radiotéléphonie'], ['h', 'Actions après le vol']]],
+  ['5', 'Procédures anormales et d’urgence', [['', 'Décollage interrompu à une vitesse raisonnable'], ['a', 'Panne moteur simulée après décollage (monomoteur)', false, 'se'], ['b', 'Atterrissage forcé simulé (monomoteur)', true, 'se'], ['c', 'Atterrissage de précaution simulé (monomoteur)', false, 'se'], ['d', 'Situations d’urgence et de détresse simulées'], ['e', 'Questions orales']], null, 'Cette section peut être combinée avec les sections 1 à 4'],
+  ['6', 'Vol asymétrique simulé et items pertinents de la QC/QT', [['a', 'Simulation de panne moteur après le décollage (à une altitude de sécurité, sauf si effectuée dans un simulateur)'], ['b', 'Vol asymétrique : approche et remise de gaz'], ['c', 'Vol asymétrique : approche et atterrissage complet'], ['d', 'Arrêt moteur volontaire et redémarrage'], ['e', 'Communications ATC : respect des instructions, procédures de radiotéléphonie, conduite du vol'],
+    ['f', 'Si applicable, et à l’appréciation du FE, tous les items pertinents de l’épreuve d’aptitude de la QC/QT, parmi la liste ci-dessous, peuvent être inclus', false, null, [['i', 'Systèmes de l’avion comprenant l’utilisation du pilote automatique'], ['ii', 'Utilisation du système de pressurisation'], ['iii', 'Utilisation des systèmes dégivreurs et antigivreurs']]],
+    ['g', 'Questions orales']], 'me', 'Cette section peut être combinée avec les sections 1 à 5']
 ];
 const examNew = () => ({cand: '', date: today(), reg: '', place: '', ev: '', me: false, st: {}, notes: ''});
+// Graded rows of a section for this test (sub-items replace their parent; SE-only items dropped on ME)
+function examRows(n, items, me) {
+  const out = [];
+  for (const [l, txt, comb, only, subs] of items) {
+    if (only === 'se' && me) continue;
+    if (subs) { out.push({head: true, l, txt}); for (const [i, t] of subs) out.push({k: `${n}${l}.${i}`, id: `${n}.${l} ${i}`, sub: i, txt: t}); }
+    else out.push({k: n + (l || '-'), id: l ? `${n}.${l}` : `${n}`, l, txt, comb});
+  }
+  return out;
+}
 function examResult(E) {
   const secs = PPL_TEST.filter(s => s[3] !== 'me' || E.me);
   const res = secs.map(([n, title, items]) => {
-    const its = items.filter(it => it[3] !== 'se' || !E.me);
-    const ko = its.filter(it => E.st[n + it[0]] === 'ko'), done = its.every(it => E.st[n + it[0]]);
+    const rows = examRows(n, items, E.me).filter(r => !r.head);
+    const ko = rows.filter(r => E.st[r.k] === 'ko'), done = rows.every(r => E.st[r.k]);
     return {n, title, ko, done: done && !ko.length ? 'ok' : ko.length ? 'ko' : 'open'};
   });
   const failed = res.filter(r => r.done === 'ko'), open = res.filter(r => r.done === 'open');
   const verdict = failed.length > 1 ? 'Échec : test complet à repasser'
-    : open.length ? (failed.length ? `En cours · section ${failed[0].n} échouée` : 'En cours')
-    : failed.length ? `Échec partiel : section ${failed[0].n} à repasser` : 'Réussi';
+    : open.length ? (failed.length ? `En cours · section ${failed[0].n} en échec` : 'En cours')
+    : failed.length ? `Réussite partielle : section ${failed[0].n} à repasser` : 'Réussite';
   return {res, failed, open, verdict};
 }
 function viewExam() {
@@ -2480,18 +2497,22 @@ function viewExam() {
   </div></div>
   <div class="card"><div class="top" style="margin-top:0"><h3>${esc(R.verdict)}</h3><span class="muted">${R.res.filter(r => r.done === 'ok').length}/${R.res.length} sections réussies</span></div>
     <div class="bar" style="margin-top:4px"><button class="pri" data-act="examCopy">Copier le résumé</button></div></div>
-  ${PPL_TEST.filter(s => s[3] !== 'me' || E.me).map(([n, title, items]) => `<div class="card"><h3>Section ${n} · ${esc(title)}</h3>
-    ${items.filter(it => it[3] !== 'se' || !E.me).map(([l, txt, comb]) => { const k = n + l, v = E.st[k] || '';
-      return `<div class="ex"><span class="muted">${n}.${l}${comb ? '*' : ''}</span><span>${esc(txt)}</span><span class="exb">${[['ok', '✓'], ['ko', '✗']].map(([s, t]) => `<button class="${v === s ? 'on ' + s : ''}" data-act="examSet" data-id="${k}:${s}" aria-label="${s === 'ok' ? 'Réussi' : 'Échoué'} ${n}.${l}">${t}</button>`).join('')}</span></div>`; }).join('')}
+  ${PPL_TEST.filter(s => s[3] !== 'me' || E.me).map(([n, title, items, , note]) => `<div class="card"><h3>Section ${n} · ${esc(title)}</h3>${note ? `<p class="muted" style="margin:2px 0 6px;font-size:13px">${esc(note)}</p>` : ''}
+    ${examRows(n, items, E.me).map(r => {
+      if (r.head) return `<div class="ex exh"><span class="muted">${r.l}</span><span>${esc(r.txt)}</span><span></span></div>`;
+      const v = E.st[r.k] || '';
+      return `<div class="ex${r.sub ? ' exs' : ''}"><span class="muted">${r.sub ? r.sub + '.' : (r.l || '') + (r.comb ? ' *' : '')}</span><span>${esc(r.txt)}</span><span class="exb">${[['ok', '✓'], ['ko', '✗']].map(([s, t]) => `<button class="${v === s ? 'on ' + s : ''}" data-act="examSet" data-id="${r.k}:${s}" aria-label="${s === 'ok' ? 'Réussite' : 'Échec'} ${r.id}">${t}</button>`).join('')}</span></div>`; }).join('')}
   </div>`).join('')}
+  <p class="muted" style="font-size:13px">* ces items peuvent être combinés à la discrétion du FE</p>
   <div class="card"><h3>Notes</h3><textarea data-ex="notes" rows="4">${esc(E.notes)}</textarea></div>
-  <div class="card"><h3>Tolérances (indicatives)</h3><p style="margin:4px 0">Hauteur ±150 ft (±200 ft en panne moteur simulée, ME) · cap et suivi ±10° (±15° en panne simulée, ME) · vitesse au décollage et en approche +15/−5 kt, autres phases ±15 kt.</p>
-    ${info('L’examinateur tient compte de la turbulence et des qualités de vol de l’avion. Un item échoué fait échouer sa section ; plus d’une section échouée = test complet à repasser ; une seule = cette section à repasser. Items * combinables à la discrétion de l’examinateur ; section 5 combinable avec les sections 1 à 4. Vérifie les délais et le nombre de tentatives dans AMC1 FCL.235 et le formulaire de ton autorité.', true)}</div>`;
+  <div class="card"><h3>Performances acceptables</h3>
+    <ul class="fx" style="margin:4px 0"><li>Hauteur : vol normal ±150 ft ; avec panne moteur simulée ±200 ft (si avion ME utilisé)</li><li>Cap ou alignement avec les aides radio : vol normal ±10° ; avec panne moteur simulée ±15° (si avion ME utilisé)</li><li>Vitesse : décollage et approche +15/–5 kt ; tout autre régime de vol ±15 kt</li></ul>
+    ${info('Ces limitations constituent une orientation générale : l’examinateur tient compte des conditions de turbulence, des qualités de vol et des performances du type d’avion utilisé. Un item en échec fait échouer sa section ; une section en échec = réussite partielle, seule cette section est à repasser ; plus d’une section en échec = test complet à repasser. Vérifie les délais et le nombre de tentatives dans AMC1 FCL.235.', true)}</div>`;
 }
 function examText() {
   const E = S.exam, R = examResult(E);
   const L = [`EXAMEN PRATIQUE PPL(A) — ${E.cand || '—'} — ${fmtDate(E.date)}${E.place ? ' — ' + E.place : ''} — ${E.reg || '—'} (${E.me ? 'ME' : 'SE'})`, `Résultat : ${R.verdict}`, ''];
-  for (const r of R.res) L.push(`Section ${r.n} (${r.title}) : ${r.done === 'ok' ? 'réussie' : r.done === 'ko' ? 'échouée — ' + r.ko.map(x => r.n + '.' + x[0]).join(', ') : 'non terminée'}`);
+  for (const r of R.res) L.push(`Section ${r.n} (${r.title}) : ${r.done === 'ok' ? 'réussite' : r.done === 'ko' ? 'en échec — ' + r.ko.map(x => x.id).join(', ') : 'non terminée'}`);
   if (E.notes.trim()) L.push('', 'Notes :', E.notes.trim());
   return L.join('\n');
 }
@@ -2776,7 +2797,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v58</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v59</p>`;
 }
 
 
