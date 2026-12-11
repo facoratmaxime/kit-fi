@@ -23,8 +23,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Briefings",
-      "short_name": "Briefings",
+      "name": "Agenda",
+      "short_name": "Agenda",
       "url": "./#briefings",
       "icons": [
         {

@@ -72,7 +72,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{positi
   <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Logbook</span></a>
   <a href="#debriefs" data-v="debriefs" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Débriefs</span></a>
   <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg><span>Météo</span></a>
-  <a href="#briefings" data-v="briefings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v3h6V3M9 11h6M9 15h4"/></svg><span>Briefings</span></a>
+  <a href="#briefings" data-v="briefings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h3M7 17h3M14 14h3"/></svg><span>Agenda</span></a>
   <a href="#previsions" data-v="previsions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18"/><path d="M4 15l14-6 2 2-12 6-4-2z"/><path d="M9 11l-3-4h2l5 3"/></svg><span>Prévisions</span></a>
   <a href="#tools" data-v="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.6-.6-2.3z"/></svg><span>Tools</span></a>
   <a href="#reglages" data-v="reglages" class="navset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Réglages</span></a>
@@ -2237,7 +2237,7 @@ function viewBriefings() {
   const evs = dayEvs.filter(e => evInfo(e)), hidden = dayEvs.length - evs.length;
   const b = ui.brief;
   const days = [0, 1, 2].map(i => { const d = new Date(); d.setDate(d.getDate() + i); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); });
-  let html = `<div class="top"><h2>Briefings</h2></div>
+  let html = `<div class="top"><h2>Agenda</h2></div>
   <div class="seg" style="grid-template-columns:repeat(3,1fr);margin:6px 0" role="radiogroup" aria-label="Jour">
     ${days.map((d, i) => `<label><input type="radio" name="bday" value="${d}"${d === day ? ' checked' : ''}><span>${['Aujourd’hui', 'Demain', 'Après-demain'][i]}</span></label>`).join('')}</div>
   <div class="card"><div class="top" style="margin-top:0"><h3>Vols prévus</h3><span class="muted">${G.t ? 'agenda ' + esc(ago(G.t)) : 'agenda non synchronisé'}</span></div>
@@ -2246,10 +2246,10 @@ function viewBriefings() {
       <div class="lbm"><b>${esc(e.title || 'Sans titre')}</b>${e.loc ? `<br><span class="muted">${esc(e.loc)}</span>` : ''}</div><div class="right"><span class="pill bill">${esc(ri.label)}</span>${isGround(e) ? '<br><span class="pill">Sol</span>' : ''}</div></div>`; }).join('')
       || `<p class="muted">${G.clientId ? 'Aucun vol ce jour-là dans l’agenda synchronisé.' : 'Connecte Google dans Réglages › Synchronisation et agenda, ou prépare un briefing manuellement.'}</p>`}
     ${hidden ? `<p class="muted" style="margin:6px 0 0">${hidden} événement${hidden > 1 ? 's' : ''} d’agendas perso masqué${hidden > 1 ? 's' : ''}.</p>` : ''}
-    <div class="bar"><button data-act="briefNew">Briefing sans agenda</button></div></div>`;
+    <div class="bar"><button data-act="briefNew">Briefings sans agenda</button></div></div>`;
   if (!b) return html;
   const types = Object.keys(S.brief.types), met = metarOf(b.dep), br = bestRunway(b.dep, met);
-  html += `<div class="card"><div class="top" style="margin-top:0"><h3>${esc(b.title || 'Briefing')}</h3><button data-act="briefClose">Fermer</button></div>
+  html += `<div class="card"><div class="top" style="margin-top:0"><h3>Briefings${b.title ? ` <span class="muted" style="font-weight:400">· ${esc(b.title)}</span>` : ''}</h3><button data-act="briefClose">Fermer</button></div>
     <div class="seg" style="grid-template-columns:repeat(2,1fr);margin:6px 0" role="radiogroup" aria-label="Trame">
       ${[['astonfly', 'Astonfly'], ['canavia', 'Canavia']].map(([k, l]) => `<label><input type="radio" name="bkind" value="${k}"${b.kind === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>
     <div class="row">
@@ -2548,7 +2548,7 @@ function viewHome() {
   return `<div class="top"><h2>${hello}</h2><a class="btn gear" href="#reglages" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a></div>
   <p class="muted" style="margin:0 0 4px">${esc(new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'}))}</p>
   <div class="fcgrid">
-  <div class="card"><div class="top" style="margin-top:0"><h3>Prochains vols</h3><a href="#briefings" class="muted">Briefings ›</a></div>
+  <div class="card"><div class="top" style="margin-top:0"><h3>Prochains vols</h3><a href="#briefings" class="muted">Agenda ›</a></div>
     ${next.map(e => { const ri = evInfo(e), d = localIso(e.start);
       return `<div class="lb" data-act="${ri.exam ? 'examEv' : 'homeBrief'}" data-id="${esc(e.id)}" style="cursor:pointer"><div><b>${esc(evTime(e.start, ri.tz))}</b><br><span class="muted" style="font-size:12px">${d === today() ? 'aujourd’hui' : esc(fmtDate(d).slice(0, 5))}</span></div>
         <div class="lbm"><b>${esc(e.title || 'Sans titre')}</b>${e.loc ? `<br><span class="muted">${esc(e.loc)}</span>` : ''}</div><div><span class="pill bill">${esc(ri.label)}</span></div></div>`; }).join('')
@@ -2586,7 +2586,7 @@ function viewSettings() {
     ${(S.brief.gcal.list || []).length ? `<label>Agendas à lire et activité associée</label>${S.brief.gcal.list.map(c => `<div class="row" style="align-items:center;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
       <label class="chk" style="margin:0"><input type="checkbox" data-gcal="${esc(c.id)}"${S.brief.gcal.cals.includes(c.id) ? ' checked' : ''}> ${esc(c.name)}${c.primary ? ' (principal)' : ''}</label>
       <select data-gcrole="${esc(c.id)}" aria-label="Activité de ${esc(c.name)}">${roleOptions().map(([v, l]) => `<option value="${esc(v)}"${calRole(c.id) === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`).join('')}
-    <p class="muted">L’activité de chaque agenda décide du client, de la trame de briefing et du terrain de départ. Les agendas « Perso » sont lus mais masqués dans Briefings.</p>` : ''}
+    <p class="muted">L’activité de chaque agenda décide du client, de la trame de briefing et du terrain de départ. Les agendas « Perso » sont lus mais masqués dans l’onglet Agenda.</p>` : ''}
     <div class="bar"><button class="pri" data-act="gcalSync"${gcalState.busy ? ' disabled' : ''}>${gcalState.busy ? 'Synchro…' : S.brief.gcal.ok ? 'Tout synchroniser' : 'Connecter Google'}</button>${S.brief.gcal.ok ? '<button data-act="gcalForget">Oublier l’agenda</button>' : ''}</div>
     ${gcalState.error ? `<p class="warn">${esc(gcalState.error)}</p>` : ''}${driveState.error && S.brief.gcal.ok ? `<p class="warn">${esc(driveState.error)}</p>` : ''}
     <p class="muted">« Tout synchroniser » met à jour l’agenda, échange toutes les données de l’appli avec Drive et partage la dernière météo CheckWX ; le nuage en haut de l’écran fait la même chose, et la synchronisation se fait aussi toute seule pendant l’heure qui suit une connexion Google. Agenda en lecture seule. Les événements des 15 prochains jours sont gardés sur l’appareil pour l’utilisation hors ligne ; la synchronisation se lance depuis un bouton (Google ouvre sa fenêtre de connexion).</p>
@@ -2682,7 +2682,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v45</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v46</p>`;
 }
 
 
@@ -2692,6 +2692,7 @@ const HIDDEN_VIEWS = ['vols', 'debriefs']; // hidden for now, kept for later
 function current() {
   let h = location.hash.slice(1);
   if (h === 'heures') h = 'tools';
+  if (h === 'agenda') h = 'briefings';
   if (h === 'lumiere') { ui.tool = 'light'; try { history.replaceState(null, '', '#tools'); } catch (e) {} h = 'tools'; }
   if (h === 'astonfly' || h === 'canavia') { ui.fcSite = h; try { localStorage.setItem('kitfi.fcsite', h); history.replaceState(null, '', '#previsions'); } catch (e) {} h = 'previsions'; } return VIEWS[h] && !HIDDEN_VIEWS.includes(h) ? h : 'accueil'; }
 function render() {
