@@ -189,6 +189,21 @@ const ILS_STD = {iap: true, apps: [{name: 'ILS', rwy: null, dh: 200, vis: 550}],
 // Spanish charts give OCA/H only: DH = OCH, RVR chosen conservatively (DH < 300 ft: 800 m, < 450 ft: 1 200 m, else 1 500 m), to check.
 const GA_ACCESS = ' Accès aviation légère soumis à restrictions (PPR, créneaux) : vérifier avant de le retenir en dégagement.';
 const ES_RVR = ' RVR non publiée sur la carte espagnole : valeur prudente retenue, à vérifier avec la table EASA.';
+// Astonfly IFR training destinations: category A minima read on the SIA eAIP IAC charts (AIRAC 26 NOV 2026)
+const DEST_ADS = [
+  {id: 'LFOP', name: 'Rouen Vallée de Seine', lat: 49.3908, lon: 1.1839, iap: true, verified: true,
+    apps: [{name: 'ILS Z 22', rwy: 220, dh: 200, vis: 750}, {name: 'RNP 04 LNAV', rwy: 40, dh: 320, vis: 1400}],
+    note: 'IAC cat. A : ILS Z/Y 22 DA 720 (DH 200) RVR 750 ; RNP 04 LNAV MDA 820 (MDH 320) RVR 1 400 ; circling MDA 1 020 (500) visi 1 500. PPR 24 h pour l’aviation générale.'},
+  {id: 'LFLA', name: 'Auxerre Branches', lat: 47.8464, lon: 3.4967, iap: true, verified: true,
+    apps: [{name: 'RNP 18 LPV', rwy: 184, dh: 310, vis: 1400}, {name: 'RNP 36 LPV', rwy: 4, dh: 670, vis: 1500}],
+    note: 'IAC cat. A : RNP 18 LPV DA 810 (DH 310) RVR 1 400 ; RNP 36 LPV DA 1 200 (DH 670) RVR 1 500 (piste non homologuée) ; circling MDA 1 200 (690) visi 2 100, interdit à l’est. AFIS en horaires limités.'},
+  {id: 'LFQB', name: 'Troyes Barberey', lat: 48.3217, lon: 4.0167, iap: true, verified: true,
+    apps: [{name: 'RNP 17 LPV', rwy: 172, dh: 200, vis: 800}, {name: 'RNP 35 LPV', rwy: 352, dh: 300, vis: 1400}],
+    note: 'IAC cat. A : RNP 17 LPV DA 570 (DH 200) RVR 800 ; RNP 35 LPV DA 690 (DH 300) RVR 1 400 ; circling MDA 1 350 (990) visi 1 500, interdit à l’est. AFIS en horaires limités, PPR hors horaires.'},
+  {id: 'LFOZ', name: 'Orléans St-Denis-de-l’Hôtel', lat: 47.8975, lon: 2.1642, iap: true, verified: true,
+    apps: [{name: 'RNP 23 LPV', rwy: 232, dh: 220, vis: 550}, {name: 'RNP 05 LPV', rwy: 52, dh: 200, vis: 1200}],
+    note: 'IAC cat. A : RNP 23 LPV DA 610 (DH 220) RVR 550 ; RNP 05 LPV DA 590 (DH 200) RVR 1 200 ; circling MDA 890 (490) visi 1 500, interdit au sud. AFIS en semaine seulement.'}
+];
 const CHART_ADS = {
   LFPO: {iap: true, verified: true, apps: [{name: 'ILS 06', rwy: 62, dh: 200, vis: 550}, {name: 'ILS 25', rwy: 254, dh: 200, vis: 550}],
     note: 'IAC cat. A : ILS 06 DA 490 (DH 200) RVR 550 ; ILS 25 DH 200 RVR 550 ; ILS 24 DH 200 RVR 750.' + GA_ACCESS},
@@ -216,7 +231,8 @@ const IFR_DEFAULTS = {
     {id: 'LFPB', name: 'Paris-Le Bourget', lat: 48.9694, lon: 2.4414, ...CHART_ADS.LFPB},
     {id: 'LFPG', name: 'Paris-CDG', lat: 49.0097, lon: 2.5478, ...CHART_ADS.LFPG},
     {id: 'LFOB', name: 'Beauvais-Tillé', lat: 49.4544, lon: 2.1128, ...CHART_ADS.LFOB},
-    {id: 'LFPT', name: 'Pontoise', lat: 49.0966, lon: 2.0408, ...LFPT_RNP}]},
+    {id: 'LFPT', name: 'Pontoise', lat: 49.0966, lon: 2.0408, ...LFPT_RNP},
+    ...DEST_ADS]},
   canavia: {dest: 'GCLP', ads: [
     {id: 'GCLP', name: 'Gran Canaria', lat: 27.9319, lon: -15.3866, ...CHART_ADS.GCLP},
     {id: 'GCTS', name: 'Tenerife Sur', lat: 28.0445, lon: -16.5725, ...CHART_ADS.GCTS},
@@ -300,7 +316,7 @@ function migrate(s) {
   if (!s.solo) s.solo = {tdp: 1200, elev: 538, xwind: 15};
   if (!s.wb) { const p = {id: 'wb1', reg: '', ...JSON.parse(JSON.stringify(WB_TEMPLATES.c172s)), empty: {w: 0, arm: 0}, verified: false}; s.wb = {profiles: [p], sel: p.id, load: {}, inKg: true, inL: true}; }
   for (const pr of WB_PRESETS) if (!s.wb.profiles.some(x => x.id === pr.id)) s.wb.profiles.push(JSON.parse(JSON.stringify(pr)));
-  if (!s.ifr) { s.ifr = JSON.parse(JSON.stringify(IFR_DEFAULTS)); s.ifrVer = 3; }
+  if (!s.ifr) { s.ifr = JSON.parse(JSON.stringify(IFR_DEFAULTS)); s.ifrVer = 5; }
   if ((s.ifrVer || 0) < 2) {
     const put = (site, id, data) => { const a = (s.ifr[site].ads || []).find(x => x.id === id); if (a) { delete a.dh; delete a.vis; Object.assign(a, JSON.parse(JSON.stringify(data))); } };
     put('astonfly', 'LFPN', LFPN_ILS); put('astonfly', 'LFPT', LFPT_RNP); put('canavia', 'GCLP', GCLP_ILS);
@@ -309,6 +325,16 @@ function migrate(s) {
   if (s.ifrVer < 3) {
     for (const site of ['astonfly', 'canavia']) for (const a of s.ifr[site].ads || []) if (CHART_ADS[a.id]) { delete a.dh; delete a.vis; Object.assign(a, JSON.parse(JSON.stringify(CHART_ADS[a.id]))); }
     s.ifrVer = 3;
+  }
+  if (s.ifrVer < 4) {
+    const ads = s.ifr.astonfly.ads || (s.ifr.astonfly.ads = []);
+    for (const a of DEST_ADS) if (!ads.some(x => x.id === a.id)) ads.push(JSON.parse(JSON.stringify(a)));
+    s.ifrVer = 4;
+  }
+  if (s.ifrVer < 5) {
+    // Provisional v27 minima replaced by the chart values
+    for (const a of s.ifr.astonfly.ads) { const d = DEST_ADS.find(x => x.id === a.id); if (d && !a.verified) Object.assign(a, JSON.parse(JSON.stringify(d))); }
+    s.ifrVer = 5;
   }
   { const a = (s.ifr.canavia.ads || []).find(x => x.id === 'GCLB'); if (a && !a.verified) Object.assign(a, GCLB_NOIAP); }
   if (!Array.isArray(s.deadlines)) s.deadlines = DL_DEFAULTS.map((name, i) => ({id: 'dl' + i, name, date: '', note: ''}));
@@ -1755,7 +1781,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v26</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v28</p>`;
 }
 
 
