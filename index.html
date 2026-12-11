@@ -1256,7 +1256,7 @@ const flightTotal = () => S.calc.reduce((x, r) => x + (rowFlight(r) || 0), 0);
 // Engine meter: "1234.5", "1234,5" (decimal hours) or "1234:30" (hours:minutes); returns minutes or null
 function parseMeter(v) {
   const t = String(v || '').trim();
-  let m = t.match(/^(\d+)\s*[:h]\s*(\d{1,2})$/);
+  let m = t.match(/^(\d+)\s*[:h]\s*(\d{1,2})$/) || t.match(/^(\d+)(?:\s+|\s*-\s*)(\d{1,2})$/);
   if (m) return +m[1] * 60 + +m[2];
   m = t.match(/^\d+([.,]\d+)?$/);
   return m ? Math.round(parseFloat(t.replace(',', '.')) * 60) : null;
@@ -1264,7 +1264,7 @@ function parseMeter(v) {
 function meterText(min, like) {
   const h = min / 60, decs = (String(like).match(/[.,](\d+)$/) || ['', '00'])[1].length;
   const decTxt = h.toLocaleString('fr-FR', {minimumFractionDigits: Math.max(decs, 1), maximumFractionDigits: Math.max(decs, 2), useGrouping: false});
-  return /[:h]/.test(like) ? [hhmm(min), `${decTxt} h`] : [`${decTxt} h`, hhmm(min)];
+  return /[:h]|\d[\s-]+\d/.test(like) ? [hhmm(min), `${decTxt} h`] : [`${decTxt} h`, hhmm(min)];
 }
 
 function calcSummary() {
@@ -1280,7 +1280,8 @@ function viewCalc() {
   return `<div class="top"><h2>Heures</h2><button data-act="calcCopy">Copier</button></div>
   <div class="card">
     <label for="c_meter" style="margin-top:0">Compteur moteur avant vol (facultatif)</label>
-    <input id="c_meter" value="${esc(S.calcMeter || '')}" placeholder="1234,5 ou 1234:30" inputmode="decimal" autocomplete="off">
+    <input id="c_meter" value="${esc(S.calcMeter || '')}" placeholder="1234,5 ou 1234 30" inputmode="decimal" autocomplete="off">
+    <p class="muted" style="margin:4px 0 0">Heures décimales avec la virgule, ou heures et minutes séparées par un espace (ou un tiret) : 1234 30 = 1234:30.</p>
   </div>
   <div class="card">
     <div class="muted">Total bloc</div>
@@ -2681,7 +2682,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v47</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v48</p>`;
 }
 
 
@@ -2915,6 +2916,8 @@ document.addEventListener('input', e => {
 });
 
 document.addEventListener('change', e => {
+  // Engine meter typed as "1234 30" or "1234-30": shown back as 1234:30
+  if (e.target.id === 'c_meter') { const m = e.target.value.trim().match(/^(\d+)(?:\s+|\s*-\s*)(\d{1,2})$/); if (m) { e.target.value = `${m[1]}:${m[2].padStart(2, '0')}`; S.calcMeter = e.target.value; save(); calcRefresh(); } }
   const t = e.target;
   // Switching template keeps everything already typed
   if (t.id === 'd_tpl') { readDebriefForm(); ui.editDebrief.template = t.value; render(); }
