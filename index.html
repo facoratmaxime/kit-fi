@@ -142,7 +142,8 @@ details.info>summary::-webkit-details-marker{display:none}details.info>summary s
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-right:4px}
 .rv{display:grid;grid-template-columns:1.4em minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line);font-size:15px}
 .rvs{font-weight:700}.rvs.ok{color:var(--ok)}.rvs.ko{color:var(--warn)}.rvs.wait{color:var(--mute)}
-.exh{font-weight:600}.exs>span:nth-child(2){padding-left:12px}.ex.exs{border-top-style:dashed}.ex{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.exh{font-weight:600}.exs>span:nth-child(2){padding-left:12px}.ex.exs{border-top-style:dashed}.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:6px}.links a{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;border-radius:12px;background:var(--bg);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;line-height:1.2}.links a:active{opacity:.7}.links img{width:18px;height:18px;border-radius:4px;flex:none}.links span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ex{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
 .exb{display:flex;gap:4px}.exb button{min-width:44px;padding:6px}.exb button.on.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.exb button.on.ko{background:#d23b2b;color:#fff;border-color:#d23b2b}
 .hw{padding:8px 0;border-top:1px solid var(--line)}.hw:first-of-type{border-top:0}
 .hw .mono{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;margin:4px 0;word-break:break-word}
@@ -403,6 +404,15 @@ async function shareText(title, text) {
 }
 
 // ---------- State ----------
+// Quick links on the home page. Only links without keys or passwords live in the code (public repo);
+// shared folders with an authkey or a password are pasted in Settings and travel with the Drive sync.
+const LINK_DEFAULTS = [
+  {name: 'Astonfly FL', url: 'https://astonfly.flightlogger.net/a/astonfly'},
+  {name: 'Canavia FL', url: 'https://canavia.flightlogger.net/'},
+  {name: 'Aerogest', url: 'https://online.aerogest.fr/home/index'},
+  {name: 'OpenFlyers ACV', url: 'https://openflyers.com/acv/?tabId=k1bvi2cepmxj5dhrh'},
+  {name: 'Webmanuals', url: 'https://clairgroup.webmanuals.aero/login'}
+];
 function defaults() {
   return {
     v: 1,
@@ -484,6 +494,7 @@ function migrate(s) {
     s.langVer = 1;
   }
   if (!Array.isArray(s.deadlines)) s.deadlines = DL_DEFAULTS.map((name, i) => ({id: 'dl' + i, name, date: '', note: ''}));
+  if (!Array.isArray(s.links)) s.links = LINK_DEFAULTS.map(x => ({...x}));
   if (!s.wx.origin) s.wx.origin = 'LFPN';
   if (!s.wx.speed) s.wx.speed = 100;
   for (const c of s.clients) {
@@ -2684,8 +2695,11 @@ function viewHome() {
       <div><span class="muted">Billed</span><br><b style="font-size:22px">${eur(mt.ht)}</b><br><span class="muted">excl. VAT${club ? ' · flying clubs ' + eur(club) : ''}</span></div>
     </div>
     ${unbilled ? `<p class="warn" style="margin:8px 0 0">${unbilled} instruction flight${unbilled !== 1 ? 's' : ''} without an invoice this month.</p>` : ''}</div>
+  ${(S.links || []).length ? `<div class="card"><div class="top" style="margin-top:0"><h3>Links</h3><a href="#reglages" data-act="homeLinks" class="muted">Edit ›</a></div>
+    <div class="links">${S.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer"><img src="https://www.google.com/s2/favicons?sz=64&domain=${esc(linkHost(l.url))}" alt="" loading="lazy" onerror="this.remove()"><span>${esc(l.name)}</span></a>`).join('')}</div></div>` : ''}
   </div>`;
 }
+const linkHost = u => { try { return new URL(u).hostname; } catch (e) { return ''; } };
 
 // ---------- Settings ----------
 function clientSummary(c) {
@@ -2786,6 +2800,12 @@ function viewSettings() {
     <div class="bar"><button data-act="olTest">Send a test notification</button></div>
   </details>
 
+  <details class="card set" data-sec="links"${secOpen('links')}>
+    <summary><div><h3>Links</h3><span class="muted">Home page shortcuts · ${(S.links || []).length}</span></div></summary>
+    <label for="s_links">One per line: name = address</label><textarea id="s_links" rows="8" spellcheck="false" style="font-size:13px">${esc((S.links || []).map(l => `${l.name} = ${l.url}`).join('\n'))}</textarea>
+    <p class="muted">Kept on this device and in your Drive backup, never in the app code: links with an access key or a password are safe here.</p>
+  </details>
+
   <details class="card set" data-sec="debrief"${secOpen('debrief')}>
     <summary><div><h3>Debriefs</h3><span class="muted">Close-out checklist · ${S.checklist.length} item${S.checklist.length !== 1 ? 's' : ''}</span></div></summary>
     <label for="s_ck">One item per line</label><textarea id="s_ck" rows="5">${esc(S.checklist.join('\n'))}</textarea>
@@ -2800,7 +2820,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v60</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v61</p>`;
 }
 
 
@@ -2931,6 +2951,7 @@ const ACT = {
   },
   gcalSync() { gcalSync(); },
   syncNow() { gcalSync(); },
+  homeLinks() { ui.open.add('links'); location.hash = '#reglages'; },
   nightInfo(i) {
     const x = NIGHT_SITES[i]; if (!x || !window.FIT_FORECAST) return;
     const n = nightState(x);
@@ -3174,6 +3195,10 @@ document.addEventListener('change', e => {
   if (t.id === 'm_speed') { const n = parseInt(t.value, 10); if (n >= 40) { S.wx.speed = n; save(); render(); } }
   if (t.dataset.mf) { const n = parseInt(t.value, 10); if (n >= 0) { S.wx.min[t.dataset.mf] = n; save(); render(); } }
   if (t.id === 's_wxkey') { S.wx.key = t.value.trim(); wxCache.t = 0; save(); toast('Key saved'); }
+  if (t.id === 's_links') {
+    S.links = t.value.split('\n').map(x => { const i = x.indexOf('='); if (i < 0) return null; const name = x.slice(0, i).trim(), url = x.slice(i + 1).trim(); return name && /^https?:\/\//i.test(url) ? {name, url} : null; }).filter(Boolean);
+    save(); toast('Links saved');
+  }
   if (t.id === 's_ck') { S.checklist = t.value.split('\n').map(s => s.trim()).filter(Boolean); save(); toast('Checklist saved'); }
   if (t.id === 'importFile' && t.files[0]) {
     t.files[0].text().then(txt => {

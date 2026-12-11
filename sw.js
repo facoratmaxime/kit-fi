@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump CACHE when deploying a new version.
-const CACHE = 'kitfi-v60';
+const CACHE = 'kitfi-v61';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './forecast.js?v=29', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
