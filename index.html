@@ -99,6 +99,10 @@ nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::a
 .flight{display:grid;grid-template-columns:1fr auto;gap:2px 12px}
 .flight .amt{font-weight:700;text-align:right;white-space:nowrap}
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-right:4px}
+.rv{display:grid;grid-template-columns:1.4em minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line);font-size:15px}
+.rvs{font-weight:700}.rvs.ok{color:var(--ok)}.rvs.ko{color:var(--warn)}.rvs.wait{color:var(--mute)}
+.ex{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.exb{display:flex;gap:4px}.exb button{min-width:44px;padding:6px}.exb button.on.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.exb button.on.ko{background:#d23b2b;color:#fff;border-color:#d23b2b}
 .card.brief p{margin:6px 0;font-size:15px}.card.brief h3{margin-bottom:6px}
 .pill.warnp{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
 .pill.bill.acv{background:color-mix(in srgb,var(--ok) 14%,transparent);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
@@ -370,6 +374,8 @@ function migrate(s) {
   for (const [k, t] of Object.entries(BRIEF_TYPES)) { const u = s.brief.types[k]; if (!u) s.brief.types[k] = {...t}; else if (u.vbg == null) u.vbg = t.vbg; }
   for (const [k, a] of Object.entries(BRIEF_ADS)) if (!s.brief.ads[k]) s.brief.ads[k] = {...a};
   if (s.circuit && s.circuit.canavia && !s.circuit.canavia.elev && !s.circuitElevSet) { s.circuit.canavia.elev = 25; s.circuitElevSet = true; }
+  if (!s.reval) s.reval = {fiSeminar: '', fiAoc: '', criRefresher: '', criAoc: ''};
+  if (!s.perf) s.perf = {ad: 'LFPN', type: 'C172', rwy: '', surf: 'paved', slope: '', oat: '', toda: '', lda: '', toPoh: '', ldPoh: ''};
   if (!s.circuit) { s.circuit = {astonfly: {alt: 1200, elev: 538}, canavia: {alt: 500, elev: 25}}; s.circuitElevSet = true; }
   if (!s.wb) { const p = {id: 'wb1', reg: '', ...JSON.parse(JSON.stringify(WB_TEMPLATES.c172s)), empty: {w: 0, arm: 0}, verified: false}; s.wb = {profiles: [p], sel: p.id, load: {}, inKg: true, inL: true}; }
   for (const pr of WB_PRESETS) if (!s.wb.profiles.some(x => x.id === pr.id)) s.wb.profiles.push(JSON.parse(JSON.stringify(pr)));
@@ -409,10 +415,11 @@ function migrate(s) {
 }
 let S;
 try { S = migrate(JSON.parse(localStorage.getItem(KEY)) || defaults()); } catch (e) { S = defaults(); }
-function save() {
+function saveRaw() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch (e) { toast('Enregistrement impossible sur cet appareil'); }
 }
+function save() { S.savedAt = Date.now(); saveRaw(); }
 const client = id => S.clients.find(c => c.id === id);
 const clientName = id => (client(id) || {name: '?'}).name;
 
@@ -1588,8 +1595,8 @@ function viewIfr(site) {
 // ---------- Tools: flight time calculator and red night light ----------
 function viewTools() {
   const t = ui.tool;
-  const TOOLS = [['heures', 'Heures'], ['light', 'Lumière rouge'], ['dl', 'Échéances'], ['wb', 'Centrage']];
-  const views = {heures: viewCalc, light: viewLight, dl: viewDeadlines, wb: viewWB};
+  const TOOLS = [['heures', 'Heures'], ['light', 'Lumière rouge'], ['dl', 'Échéances'], ['reval', 'Prorogations'], ['wb', 'Centrage'], ['perf', 'Performances'], ['exam', 'Examen PPL']];
+  const views = {heures: viewCalc, light: viewLight, dl: viewDeadlines, reval: viewReval, wb: viewWB, perf: viewPerf, exam: viewExam};
   return `<div class="seg" style="grid-template-columns:repeat(4,1fr);margin:4px 0 6px" role="radiogroup" aria-label="Outil">
       ${TOOLS.map(([v, l]) => `<label><input type="radio" name="tool" value="${v}"${t === v ? ' checked' : ''}><span>${l}${v === 'dl' && dlUrgent() ? ' •' : ''}</span></label>`).join('')}
     </div>
@@ -1846,7 +1853,7 @@ function mfbImport(text) {
       route: r.Route || '', start: t0 ? t0.slice(11, 16) : '', end: t1 ? t1.slice(11, 16) : '', durMin, sim,
       night: decMin(r.Night), ifr: sim ? 0 : Math.max(decMin(r['IFR Time']), decMin(r.IMC) + decMin(r['Simulated Instrument'])),
       me: /AMEL/.test(cls) && !sim ? durMin : 0, pic: hmOrDec(r['PIC (HH:MM)'], r.PIC), fi: hmOrDec(r['CFI Time (HH:MM)'], r.CFI),
-      dual: decMin(r['Dual Received']), isim: decMin(r['Simulator Instructor Time']),
+      dual: decMin(r['Dual Received']), isim: decMin(r['Simulator Instructor Time']), ifi: decMin(r['Instructor Time: Instrument']),
       ld: +r['FS Day Landings'] || 0, ln: +r['FS Night Landings'] || 0, note: (r.Comments || '').split('\n')[0].slice(0, 80)};
     if (!rec.id || (!durMin && !rec.ld && !rec.ln)) continue;
     if (!by[rec.id]) n++;
@@ -2145,8 +2152,9 @@ function loadGsi() {
 function gcalToken() {
   if (gTok && gTok.exp > Date.now() + 60e3) return Promise.resolve(gTok.token);
   return loadGsi().then(() => new Promise((ok, ko) => {
-    const c = google.accounts.oauth2.initTokenClient({client_id: S.brief.gcal.clientId, scope: 'https://www.googleapis.com/auth/calendar.readonly',
-      callback: r => { if (r.error) return ko(new Error(r.error_description || r.error)); gTok = {token: r.access_token, exp: Date.now() + (+r.expires_in || 3600) * 1000}; ok(gTok.token); },
+    const c = google.accounts.oauth2.initTokenClient({client_id: S.brief.gcal.clientId, include_granted_scopes: true,
+      scope: 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata',
+      callback: r => { if (r.error) return ko(new Error(r.error_description || r.error)); gTok = {token: r.access_token, scope: r.scope || '', exp: Date.now() + (+r.expires_in || 3600) * 1000}; ok(gTok.token); },
       error_callback: e => ko(new Error(e && e.type === 'popup_closed' ? 'Connexion annulée' : 'Connexion Google refusée'))});
     c.requestAccessToken({prompt: S.brief.gcal.ok ? '' : 'consent'});
   }));
@@ -2175,9 +2183,14 @@ async function gcalSync() {
       }
     }
     G.events = events.sort((a, b) => a.start.localeCompare(b.start)); G.t = Date.now(); G.ok = true;
-    save();
+    saveRaw();
+    if (hasScope('drive.appdata')) {
+      try { driveState.msg = await driveSync(H); driveState.error = ''; S.driveAt = Date.now(); saveRaw(); }
+      catch (e) { driveState.error = e.message; }
+    } else driveState.error = 'Sauvegarde Drive non autorisée : coche l’accès Drive à la prochaine connexion Google.';
   } catch (e) { gcalState.error = e.message === 'Failed to fetch' ? 'Pas de réseau : agenda de la dernière synchronisation.' : e.message; }
   gcalState.busy = false; render();
+  if (driveState.msg && !driveState.error) toast(driveState.msg);
 }
 
 function viewBriefings() {
@@ -2189,7 +2202,7 @@ function viewBriefings() {
   let html = `<div class="top"><h2>Briefings</h2><button class="pri" data-act="gcalSync"${gcalState.busy ? ' disabled' : ''}>${gcalState.busy ? 'Synchro…' : 'Synchroniser'}</button></div>
   <div class="seg" style="grid-template-columns:repeat(3,1fr);margin:6px 0" role="radiogroup" aria-label="Jour">
     ${days.map((d, i) => `<label><input type="radio" name="bday" value="${d}"${d === day ? ' checked' : ''}><span>${['Aujourd’hui', 'Demain', 'Après-demain'][i]}</span></label>`).join('')}</div>
-  ${gcalState.error ? `<p class="warn">${esc(gcalState.error)}</p>` : ''}
+  ${gcalState.error ? `<p class="warn">${esc(gcalState.error)}</p>` : ''}${driveState.error && G.ok ? `<p class="warn">${esc(driveState.error)}</p>` : ''}
   <div class="card"><div class="top" style="margin-top:0"><h3>Vols prévus</h3><span class="muted">${G.t ? 'agenda ' + esc(ago(G.t)) : 'agenda non synchronisé'}</span></div>
     ${evs.map(e => { const ri = roleInfo(calRole(e.cal)), tz = ri.tz, other = tz !== Intl.DateTimeFormat().resolvedOptions().timeZone;
       return `<div class="lb" data-act="briefEv" data-id="${esc(e.id)}" style="cursor:pointer"><div><b>${esc(evTime(e.start, tz))}</b><br><span class="muted" style="font-size:12px">${e.end ? esc(evTime(e.end, tz)) : ''}${other ? (tz === 'Atlantic/Canary' ? ' Canaries' : ' Paris') : ''}</span></div>
@@ -2225,6 +2238,214 @@ function viewBriefings() {
   return html;
 }
 const localIso = s => { const d = new Date(s); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+
+// ---------- Revalidations computed from the MyFlightBook logbook (Part-FCL) ----------
+const dlDate = re => (S.deadlines.find(d => re.test(d.name) && d.date) || {}).date || '';
+const addMonths = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
+const lbIn = (from, to, pred) => (S.mfb || []).filter(m => m.date > from && m.date <= to && pred(m));
+const sumMin = (list, f) => list.reduce((a, m) => a + (f(m) || 0), 0);
+const hh = min => hhmm(Math.round(min));
+function revRow(ok, label, have, need) {
+  const k = ok === 'wait' ? 'wait' : ok ? 'ok' : 'ko';
+  return `<div class="rv"><span class="rvs ${k}" title="${k === 'wait' ? 'période pas encore commencée' : ''}">${k === 'wait' ? '…' : ok ? '✓' : '✗'}</span><span>${label}</span><b class="right nowrap">${have}${need ? ' / ' + need : ''}</b></div>`;
+}
+function revCard(title, exp, body, foot) {
+  const d = exp ? daysTo(exp) : null;
+  return `<div class="card"><div class="top" style="margin-top:0"><h3>${esc(title)}</h3><span class="muted">${exp ? `échéance ${esc(fmtDate(exp))}${d != null ? ` · ${d >= 0 ? 'dans ' + d + ' j' : 'expirée'}` : ''}` : 'date à saisir dans Échéances'}</span></div>
+    ${exp ? body : ''}${foot ? `<p class="muted" style="margin:8px 0 0">${foot}</p>` : ''}</div>`;
+}
+function viewReval() {
+  if (!(S.mfb || []).length) return `<div class="top"><h2>Prorogations</h2></div><div class="card muted">Importe l’export CSV de MyFlightBook dans l’onglet Logbook pour calculer les prorogations.</div>`;
+  const now = today(), R = S.reval;
+  const dateIn = (v, from, to) => v && v > from && v <= to;
+  let out = `<div class="top"><h2>Prorogations</h2></div><p class="muted" style="margin:4px 0 0">Calcul sur le logbook MyFlightBook jusqu’à aujourd’hui, d’après les échéances saisies dans l’outil Échéances.</p>`;
+
+  // SEP: FCL.740.A(b)(1)(ii), validity 24 months
+  const sep = dlDate(/SEP/i);
+  if (sep) {
+    const from = addMonths(sep, -24), last = addMonths(sep, -12), se = m => !m.sim && /^ASEL/.test(m.cls);
+    const all = lbIn(from, now, se), l12 = lbIn(last, now, se);
+    const tot = sumMin(all, m => m.durMin), t12 = sumMin(l12, m => m.durMin), pic = sumMin(all, m => m.pic), ldg = sumMin(all, m => m.ld + m.ln), dual = sumMin(all, m => m.dual);
+    out += revCard('Qualification SEP : prorogation par l’expérience', sep,
+      revRow(tot >= 720, 'Heures sur SEP pendant la validité', hh(tot), '12:00') +
+      revRow(t12 >= 360 || (last > now ? 'wait' : false), `dont dans les 12 mois avant l’échéance (${last > now ? 'à partir du' : 'depuis le'} ${fmtDate(last)})`, hh(t12), '06:00') +
+      revRow(pic >= 360, 'dont commandant de bord', hh(pic), '06:00') +
+      revRow(ldg >= 12, 'Décollages et atterrissages', String(ldg), '12') +
+      revRow(dual >= 60, 'Vol d’entraînement d’au moins 1 h avec un FI ou CRI (temps en double commande)', hh(dual), '01:00'),
+      'FCL.740.A(b)(1)(ii). Les décollages sont comptés comme les atterrissages. Le vol d’entraînement doit être signé au carnet par l’instructeur ; vérifie aussi les cas d’exemption de la réglementation.');
+  }
+  // MEP and IR: proficiency check in the 3 months before expiry
+  for (const [re, title] of [[/MEP\(land\)|Qualification MEP/i, 'Qualification MEP'], [/^IR\(A\)/i, 'IR(A)']]) {
+    const exp = dlDate(re);
+    if (exp) out += revCard(title + ' : contrôle de compétences', exp,
+      `<p style="margin:4px 0">Fenêtre du contrôle sans perte de validité : <b>du ${esc(fmtDate(addMonths(exp, -3)))} au ${esc(fmtDate(exp))}</b>.</p>`,
+      'Prorogation par contrôle de compétences avec un examinateur dans les 3 mois précédant l’échéance ; MEP et IR peuvent être combinés.');
+  }
+  // FI(A) and IRI: 2 of 3 (FCL.940.FI), validity 36 months
+  const fi = dlDate(/^FI\(A\)/i);
+  if (fi) {
+    const from = addMonths(fi, -36), l12 = addMonths(fi, -12);
+    const ins = sumMin(lbIn(from, now, () => true), m => m.fi + m.isim);
+    const ir = sumMin(lbIn(l12, now, () => true), m => (m.ifi || 0) + m.isim);
+    const c1 = ins >= 3000, c2 = dateIn(R.fiSeminar, from, fi), c3 = dateIn(R.fiAoc, l12, fi), n = [c1, c2, c3].filter(Boolean).length;
+    out += revCard('FI(A) et IRI(A) : 2 conditions sur 3', fi,
+      `<div class="muted" style="margin-bottom:4px">${n >= 2 ? '<b style="color:var(--ok)">2 conditions remplies</b>' : `<b style="color:var(--warn)">${n} condition${n > 1 ? 's' : ''} sur 2</b>`}</div>` +
+      revRow(c1, `Instruction depuis le ${fmtDate(from)} (FI, CRI, IRI, examinateur)`, hh(ins), '50:00') +
+      revRow(ir >= 600 || (l12 > now ? 'wait' : false), `dont instruction IR ${l12 > now ? 'à partir du' : 'depuis le'} ${fmtDate(l12)} (pour l’IRI)`, hh(ir), '10:00') +
+      revRow(c2, 'Séminaire de remise à niveau pendant la validité', R.fiSeminar ? fmtDate(R.fiSeminar) : '—') +
+      revRow(c3 || (!R.fiAoc && l12 > now ? 'wait' : false), `Évaluation de compétences dans les 12 mois avant l’échéance (${l12 > now ? 'à partir du ' + fmtDate(l12) : 'depuis le ' + fmtDate(l12)})`, R.fiAoc ? fmtDate(R.fiAoc) : '—') +
+      `<div class="row" style="margin-top:6px"><div><label>Date du séminaire</label><input type="date" data-rv="fiSeminar" value="${esc(R.fiSeminar)}"></div><div><label>Date de l’évaluation de compétences</label><input type="date" data-rv="fiAoc" value="${esc(R.fiAoc)}"></div></div>`,
+      'FCL.940.FI : 2 des 3 conditions ; une évaluation de compétences au moins une prorogation sur deux. Instruction IR = temps « Instructor Time: Instrument » (réimporte MyFlightBook s’il affiche 0) + instruction sur simulateur.');
+  }
+  // CRI(A) ME: 2 of 3, 10 h as CRI
+  const cri = dlDate(/CRI/i);
+  if (cri) {
+    const from = addMonths(cri, -36);
+    const me = sumMin(lbIn(from, now, m => /AMEL/.test(m.cls)), m => m.fi);
+    const c1 = me >= 600, c2 = dateIn(R.criRefresher, from, cri), c3 = dateIn(R.criAoc, from, cri), n = [c1, c2, c3].filter(Boolean).length;
+    out += revCard('CRI(A) MEP : 2 conditions sur 3', cri,
+      `<div class="muted" style="margin-bottom:4px">${n >= 2 ? '<b style="color:var(--ok)">2 conditions remplies</b>' : `<b style="color:var(--warn)">${n} condition${n > 1 ? 's' : ''} sur 2</b>`}</div>` +
+      revRow(c1, `Instruction sur multimoteur depuis le ${fmtDate(from)}`, hh(me), '10:00') +
+      revRow(c2, 'Remise à niveau CRI en ATO pendant la validité', R.criRefresher ? fmtDate(R.criRefresher) : '—') +
+      revRow(c3, 'Évaluation de compétences CRI pendant la validité', R.criAoc ? fmtDate(R.criAoc) : '—') +
+      `<div class="row" style="margin-top:6px"><div><label>Date de la remise à niveau</label><input type="date" data-rv="criRefresher" value="${esc(R.criRefresher)}"></div><div><label>Date de l’évaluation</label><input type="date" data-rv="criAoc" value="${esc(R.criAoc)}"></div></div>`,
+      'FCL.940.CRI : 2 des 3 conditions pendant la validité ; une évaluation de compétences au moins une prorogation sur deux. Instruction CRI estimée par le temps instructeur sur avions multimoteurs.');
+  }
+  return out + '<p class="muted">Aide au suivi : confirme toujours avec le texte de Part-FCL et ton autorité avant de faire signer une prorogation.</p>';
+}
+
+// ---------- Examiner: PPL(A) skill test (AMC1 FCL.235) ----------
+const PPL_TEST = [
+  ['1', 'Préparation du vol et départ', [['a', 'Pre-flight documentation, NOTAM and weather briefing'], ['b', 'Mass and balance and performance calculation'], ['c', 'Aeroplane inspection and servicing'], ['d', 'Engine starting and after-starting procedures'], ['e', 'Taxiing and aerodrome procedures, pre-take-off procedures'], ['f', 'Take-off and after take-off checks'], ['g', 'Aerodrome departure procedures'], ['h', 'ATC compliance and R/T procedures']]],
+  ['2', 'Maniabilité générale', [['a', 'ATC compliance and R/T procedures'], ['b', 'Straight and level flight, with speed changes'], ['c', 'Climbing: best rate of climb, climbing turns, levelling off'], ['d', 'Medium (30° bank) turns'], ['e', 'Steep (45° bank) turns, incl. recognition and recovery from a spiral dive'], ['f', 'Flight at critically low airspeed with and without flaps'], ['g', 'Stalling: clean stall and recovery with power; approach to stall in descending turn (20° bank, approach configuration); approach to stall in landing configuration'], ['h', 'Descending: with and without power, steep gliding turns, levelling off']]],
+  ['3', 'Navigation', [['a', 'Flight plan, dead reckoning and map reading'], ['b', 'Maintenance of altitude, heading and speed'], ['c', 'Orientation, timing and revision of ETAs, log keeping'], ['d', 'Diversion to alternate aerodrome (planning and implementation)'], ['e', 'Use of radio navigation aids'], ['f', 'Basic instrument flying check (180° turn in simulated IMC)'], ['g', 'Flight management (checks, fuel systems and carburettor icing, etc.)'], ['h', 'ATC compliance and R/T procedures']]],
+  ['4', 'Approche et atterrissage', [['a', 'Aerodrome arrival procedures'], ['b', 'Precision landing (short field landing), crosswind if suitable conditions available', true], ['c', 'Flapless landing', true], ['d', 'Approach to landing with idle power (SE only)', true, 'se'], ['e', 'Touch and go'], ['f', 'Go-around from low height'], ['g', 'ATC compliance and R/T procedures'], ['h', 'Actions after flight']]],
+  ['5', 'Procédures anormales et d’urgence', [['a', 'Simulated engine failure after take-off (SE only)', false, 'se'], ['b', 'Simulated forced landing (SE only)', true, 'se'], ['c', 'Simulated precautionary landing (SE only)', false, 'se'], ['d', 'Simulated emergencies'], ['e', 'Oral questions']]],
+  ['6', 'Vol asymétrique simulé (ME)', [['a', 'Simulated engine failure during take-off (at a safe altitude)'], ['b', 'Asymmetric approach and go-around'], ['c', 'Asymmetric approach and full stop landing'], ['d', 'Engine shutdown and restart'], ['e', 'ATC compliance, R/T procedures or airmanship'], ['f', 'As determined by the FE: class or type rating items (systems, autopilot, pressurisation, de-icing)'], ['g', 'Oral questions']], 'me']
+];
+const examNew = () => ({cand: '', date: today(), reg: '', me: false, st: {}, notes: ''});
+function examResult(E) {
+  const secs = PPL_TEST.filter(s => s[3] !== 'me' || E.me);
+  const res = secs.map(([n, title, items]) => {
+    const its = items.filter(it => it[3] !== 'se' || !E.me);
+    const ko = its.filter(it => E.st[n + it[0]] === 'ko'), done = its.every(it => E.st[n + it[0]]);
+    return {n, title, ko, done: done && !ko.length ? 'ok' : ko.length ? 'ko' : 'open'};
+  });
+  const failed = res.filter(r => r.done === 'ko'), open = res.filter(r => r.done === 'open');
+  const verdict = failed.length > 1 ? 'Échec : test complet à repasser'
+    : open.length ? (failed.length ? `En cours · section ${failed[0].n} échouée` : 'En cours')
+    : failed.length ? `Échec partiel : section ${failed[0].n} à repasser` : 'Réussi';
+  return {res, failed, open, verdict};
+}
+function viewExam() {
+  const E = S.exam || (S.exam = examNew()), R = examResult(E);
+  return `<div class="top"><h2>Examen PPL(A)</h2><button data-act="examNew">Nouveau test</button></div>
+  <div class="card"><div class="row">
+    <div><label>Candidat</label><input data-ex="cand" value="${esc(E.cand)}"></div>
+    <div><label>Date</label><input type="date" data-ex="date" value="${esc(E.date)}"></div>
+    <div><label>Avion</label><input data-ex="reg" value="${esc(E.reg)}" style="text-transform:uppercase"></div>
+    <div><label>Classe</label><select data-ex="me"><option value="">Monomoteur</option><option value="1"${E.me ? ' selected' : ''}>Multimoteur</option></select></div>
+  </div></div>
+  <div class="card"><div class="top" style="margin-top:0"><h3>${esc(R.verdict)}</h3><span class="muted">${R.res.filter(r => r.done === 'ok').length}/${R.res.length} sections réussies</span></div>
+    <div class="bar" style="margin-top:4px"><button class="pri" data-act="examCopy">Copier le résumé</button></div></div>
+  ${PPL_TEST.filter(s => s[3] !== 'me' || E.me).map(([n, title, items]) => `<div class="card"><h3>Section ${n} · ${esc(title)}</h3>
+    ${items.filter(it => it[3] !== 'se' || !E.me).map(([l, txt, comb]) => { const k = n + l, v = E.st[k] || '';
+      return `<div class="ex"><span class="muted">${n}.${l}${comb ? '*' : ''}</span><span>${esc(txt)}</span><span class="exb">${[['ok', '✓'], ['ko', '✗']].map(([s, t]) => `<button class="${v === s ? 'on ' + s : ''}" data-act="examSet" data-id="${k}:${s}" aria-label="${s === 'ok' ? 'Réussi' : 'Échoué'} ${n}.${l}">${t}</button>`).join('')}</span></div>`; }).join('')}
+  </div>`).join('')}
+  <div class="card"><h3>Notes</h3><textarea data-ex="notes" rows="4">${esc(E.notes)}</textarea></div>
+  <div class="card"><h3>Tolérances (indicatives)</h3><p style="margin:4px 0">Hauteur ±150 ft (±200 ft en panne moteur simulée, ME) · cap et suivi ±10° (±15° en panne simulée, ME) · vitesse au décollage et en approche +15/−5 kt, autres phases ±15 kt.</p>
+    <p class="muted" style="margin:0">L’examinateur tient compte de la turbulence et des qualités de vol de l’avion. Un item échoué fait échouer sa section ; plus d’une section échouée = test complet à repasser ; une seule = cette section à repasser. Items * combinables à la discrétion de l’examinateur ; section 5 combinable avec les sections 1 à 4. Vérifie les délais et le nombre de tentatives dans AMC1 FCL.235 et le formulaire de ton autorité.</p></div>`;
+}
+function examText() {
+  const E = S.exam, R = examResult(E);
+  const L = [`EXAMEN PRATIQUE PPL(A) — ${E.cand || '—'} — ${fmtDate(E.date)} — ${E.reg || '—'} (${E.me ? 'ME' : 'SE'})`, `Résultat : ${R.verdict}`, ''];
+  for (const r of R.res) L.push(`Section ${r.n} (${r.title}) : ${r.done === 'ok' ? 'réussie' : r.done === 'ko' ? 'échouée — ' + r.ko.map(x => r.n + '.' + x[0]).join(', ') : 'non terminée'}`);
+  if (E.notes.trim()) L.push('', 'Notes :', E.notes.trim());
+  return L.join('\n');
+}
+
+// ---------- Take-off and landing performance (POH distance × factors, UK CAA Safety Sense 7c) ----------
+const PERF_SURF = {paved: ['Revêtue sèche', 1, 1], wetpaved: ['Revêtue mouillée', 1, 1.15], grass: ['Herbe sèche (< 20 cm)', 1.2, 1.15], wetgrass: ['Herbe mouillée (< 20 cm)', 1.3, 1.35]};
+function perfCalc(P) {
+  const ad = S.brief.ads[P.ad] || {}, met = metarOf(P.ad), T = S.brief.types[P.type] || {};
+  const elev = ad.elev ?? null, qnh = met && met.qnh, temp = met && /\s(M?\d{2})\/(M?\d{2})\s/.exec(met.raw);
+  const oat = P.oat !== '' && P.oat != null ? +P.oat : temp ? +temp[1].replace('M', '-') : null;
+  const pa = elev != null && qnh ? Math.round(elev + (1013 - qnh) * 28) : null;
+  const isa = pa != null ? 15 - 2 * pa / 1000 : null, da = pa != null && oat != null ? Math.round(pa + 120 * (oat - isa)) : null;
+  const rw = P.rwy || (bestRunway(P.ad, met) || {}).d || '', h = rwyHeading(rw);
+  let head = null, cross = null;
+  if (met && met.dir != null && met.spd != null && h != null) { const a = (met.dir - h) * Math.PI / 180; head = Math.round(met.spd * Math.cos(a)); cross = Math.round(Math.abs(met.spd * Math.sin(a))); }
+  const s = PERF_SURF[P.surf] || PERF_SURF.paved, slope = +P.slope || 0, vr = +T.vr || 0;
+  const tail = head != null && head < 0 ? -head : 0, tailF = vr ? 1 + 0.2 * tail / (0.1 * vr) : 1;
+  const toF = s[1] * (slope > 0 ? 1 + 0.1 * slope / 2 : 1) * tailF * 1.33, ldF = s[2] * (slope < 0 ? 1 + 0.1 * -slope / 2 : 1) * tailF * 1.43;
+  const to = +P.toPoh ? Math.round(+P.toPoh * toF) : null, ld = +P.ldPoh ? Math.round(+P.ldPoh * ldF) : null;
+  return {elev, qnh, oat, pa, da, rw, head, cross, tail, toF, ldF, to, ld, met};
+}
+function viewPerf() {
+  const P = S.perf, r = perfCalc(P), types = Object.keys(S.brief.types), ads = Object.keys(S.brief.ads);
+  const okTo = r.to != null && +P.toda ? r.to <= +P.toda : null, okLd = r.ld != null && +P.lda ? r.ld <= +P.lda : null;
+  const verdict = (ok, v, avail) => v == null ? '—' : `<b style="color:var(${ok === false ? '--warn' : '--ok'})">${v} m</b>${avail ? ` / ${avail} m ${ok ? 'disponibles' : 'disponibles : insuffisant'}` : ''}`;
+  return `<div class="top"><h2>Performances</h2></div>
+  <div class="card"><div class="row">
+    <div><label>Terrain</label><select data-pf="ad">${[...new Set([...ads, P.ad])].map(a => `<option${a === P.ad ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
+    <div><label>Type</label><select data-pf="type">${types.map(t => `<option${t === P.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+    <div><label>Piste${r.rw && !P.rwy ? ' (vent)' : ''}</label><input data-pf="rwy" value="${esc(P.rwy)}" placeholder="${esc(r.rw)}" style="text-transform:uppercase"></div>
+    <div><label>Surface</label><select data-pf="surf">${Object.entries(PERF_SURF).map(([k, v]) => `<option value="${k}"${k === P.surf ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></div>
+    <div><label>Pente (%, + montante au décollage)</label><input data-pf="slope" inputmode="decimal" value="${esc(P.slope)}"></div>
+    <div><label>Température (°C)${r.met ? ' · METAR' : ''}</label><input data-pf="oat" inputmode="decimal" value="${esc(P.oat)}" placeholder="${r.oat ?? ''}"></div>
+    <div><label>TODA (m)</label><input data-pf="toda" inputmode="numeric" value="${esc(P.toda)}"></div>
+    <div><label>LDA (m)</label><input data-pf="lda" inputmode="numeric" value="${esc(P.lda)}"></div>
+  </div></div>
+  <div class="card"><h3>Conditions</h3>
+    <p style="margin:4px 0">Altitude-pression <b>${r.pa ?? '—'} ft</b> · altitude-densité <b>${r.da ?? '—'} ft</b>${r.qnh ? ` · QNH ${r.qnh}` : ''}${r.oat != null ? ` · ${r.oat} °C` : ''}</p>
+    <p style="margin:4px 0">${r.head == null ? 'Vent : pas de METAR en cache' : `Vent de face ${r.head} kt${r.head < 0 ? ' (arrière)' : ''} · traversier ${r.cross} kt`} sur la ${esc(r.rw || '?')}</p>
+    ${r.pa == null ? '<p class="muted" style="margin:0">Altitude du terrain à renseigner dans Réglages › Agenda et briefings, et METAR du terrain dans l’onglet Météo.</p>' : ''}</div>
+  <div class="card"><h3>Distances</h3><p class="muted" style="margin:0 0 6px">Lis dans le manuel de vol les distances à 50 ft pour la masse, l’altitude-pression et la température ci-dessus, vent nul ; l’appli applique les coefficients.</p>
+    <div class="row"><div><label>Décollage manuel de vol (m)</label><input data-pf="toPoh" inputmode="numeric" value="${esc(P.toPoh)}"></div><div><label>Atterrissage manuel de vol (m)</label><input data-pf="ldPoh" inputmode="numeric" value="${esc(P.ldPoh)}"></div></div>
+    <p style="margin:8px 0 4px">Décollage requis : ${verdict(okTo, r.to, P.toda)} <span class="muted">(× ${r.toF.toLocaleString('fr-FR', {maximumFractionDigits: 2})})</span></p>
+    <p style="margin:4px 0">Atterrissage requis : ${verdict(okLd, r.ld, P.lda)} <span class="muted">(× ${r.ldF.toLocaleString('fr-FR', {maximumFractionDigits: 2})})</span></p>
+    <p class="muted" style="margin:8px 0 0">Coefficients UK CAA Safety Sense 7c : herbe sèche ×1,20 / ×1,15, herbe mouillée ×1,30 / ×1,35, revêtue mouillée ×1,15 à l’atterrissage, pente 2 % ×1,10, vent arrière ×1,20 par tranche de 10 % de la vitesse de décollage, puis marges ×1,33 et ×1,43. Le vent de face n’est pas crédité. Si le manuel de vol donne ses propres corrections, elles priment.</p></div>`;
+}
+
+// ---------- Google Drive backup (hidden app folder, same Google sign-in as the calendar) ----------
+const DRIVE_FILE = 'fi-tools-data.json';
+const driveState = {busy: false, error: '', msg: ''};
+const hasScope = s => !!(gTok && gTok.scope && gTok.scope.includes(s));
+async function driveSync(H) {
+  const q = encodeURIComponent(`name='${DRIVE_FILE}'`);
+  const lr = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime,appProperties)`, {headers: H});
+  if (!lr.ok) throw new Error(lr.status === 403 ? 'Drive refusé : active « Google Drive API » et le droit drive.appdata dans Google Cloud' : 'Drive : erreur ' + lr.status);
+  const f = ((await lr.json()).files || [])[0];
+  const remoteAt = f ? +((f.appProperties || {}).savedAt || 0) : 0, base = S.syncedAt || 0, localAt = S.savedAt || 0;
+  const upload = async () => {
+    const meta = {name: DRIVE_FILE, appProperties: {savedAt: String(localAt || Date.now())}, ...(f ? {} : {parents: ['appDataFolder']})};
+    const body = new FormData();
+    body.append('metadata', new Blob([JSON.stringify(meta)], {type: 'application/json'}));
+    body.append('file', new Blob([JSON.stringify(S)], {type: 'application/json'}));
+    const r = await fetch(f ? `https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=multipart` : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {method: f ? 'PATCH' : 'POST', headers: H, body});
+    if (!r.ok) throw new Error('Drive : envoi impossible (' + r.status + ')');
+    S.syncedAt = localAt || Date.now(); saveRaw();
+    return 'Sauvegarde envoyée sur Drive';
+  };
+  const download = async () => {
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, {headers: H});
+    if (!r.ok) throw new Error('Drive : lecture impossible (' + r.status + ')');
+    const data = await r.json();
+    S = migrate(data); S.savedAt = remoteAt; S.syncedAt = remoteAt; saveRaw();
+    try { linkFlights(); } catch (e) {}
+    return 'Données récupérées depuis Drive';
+  };
+  if (!f) return upload();
+  // A fresh device (nothing imported yet) takes the Drive copy without asking
+  if (!(S.mfb || []).length && !S.flights.length && remoteAt) return download();
+  const remoteNew = remoteAt > base, localNew = localAt > base;
+  if (remoteNew && localNew) {
+    return confirm(`Les données ont changé sur cet appareil et sur un autre depuis la dernière synchronisation.\n\nOK : garder celles de CET appareil (Drive sera remplacé).\nAnnuler : récupérer celles de Drive (cet appareil sera remplacé).`) ? upload() : download();
+  }
+  if (remoteNew) return download();
+  if (localNew) return upload();
+  return 'Drive déjà à jour';
+}
 
 // ---------- Settings ----------
 function clientSummary(c) {
@@ -2292,7 +2513,8 @@ function viewSettings() {
       <select data-gcrole="${esc(c.id)}" aria-label="Activité de ${esc(c.name)}">${roleOptions().map(([v, l]) => `<option value="${esc(v)}"${calRole(c.id) === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`).join('')}
     <p class="muted">L’activité de chaque agenda décide du client, de la trame de briefing et du terrain de départ. Les agendas « Perso » sont lus mais masqués dans Briefings.</p>` : ''}
     <div class="bar"><button data-act="gcalSync">${S.brief.gcal.ok ? 'Synchroniser' : 'Connecter Google Agenda'}</button>${S.brief.gcal.ok ? '<button data-act="gcalForget">Oublier l’agenda</button>' : ''}</div>
-    <p class="muted">Accès en lecture seule. Les événements des 15 prochains jours sont gardés sur l’appareil pour l’utilisation hors ligne ; la synchronisation se lance depuis un bouton (Google ouvre sa fenêtre de connexion).</p>
+    <p class="muted">Agenda en lecture seule. Les événements des 15 prochains jours sont gardés sur l’appareil pour l’utilisation hors ligne ; la synchronisation se lance depuis un bouton (Google ouvre sa fenêtre de connexion).</p>
+    <p class="muted"><b>Sauvegarde Google Drive</b> : à chaque synchronisation, toutes les données de l’appli (logbook, vols facturés, réglages…) sont échangées avec un dossier caché de ton Drive, propre à l’appli. ${S.driveAt ? 'Dernière sauvegarde ' + esc(ago(S.driveAt)) + '.' : 'Pas encore de sauvegarde.'} Si les deux appareils ont changé, l’appli te demande lesquelles garder.</p>
     <label>Types d’avion, un par ligne : TYPE = nom ; volets ; Vr ; montée initiale (Vx) ; montée normale (Vy) ; plané (Vbg)</label>
     <textarea data-bt="1" rows="6">${esc(Object.entries(S.brief.types).map(([k, t]) => `${k} = ${t.name} ; ${t.flaps} ; ${t.vr} ; ${t.vx} ; ${t.vy} ; ${t.vbg ?? ''}`).join('\n'))}</textarea>
     <label>Terrains, un par ligne : OACI = altitude ; TOSA ; pistes</label>
@@ -2337,7 +2559,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v38</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v39</p>`;
 }
 
 
@@ -2347,6 +2569,7 @@ const HIDDEN_VIEWS = ['vols', 'debriefs']; // hidden for now, kept for later
 function current() {
   let h = location.hash.slice(1);
   if (h === 'heures') h = 'tools';
+  if (h === 'lumiere') { ui.tool = 'light'; try { history.replaceState(null, '', '#tools'); } catch (e) {} h = 'tools'; }
   if (h === 'astonfly' || h === 'canavia') { ui.fcSite = h; try { localStorage.setItem('kitfi.fcsite', h); history.replaceState(null, '', '#previsions'); } catch (e) {} h = 'previsions'; } return VIEWS[h] && !HIDDEN_VIEWS.includes(h) ? h : 'factu'; }
 function render() {
   const v = current();
@@ -2467,6 +2690,9 @@ const ACT = {
     const txt = briefText(ui.brief).map(([h, l]) => h + '\n' + l.join('\n')).join('\n\n');
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Briefing copié')).catch(() => toast('Copie impossible'));
   },
+  examNew() { if (S.exam && Object.keys(S.exam.st).length && !confirm('Effacer le test en cours ?')) return; S.exam = examNew(); save(); render(); },
+  examSet(v) { const [k, st] = v.split(':'); S.exam.st[k] = S.exam.st[k] === st ? '' : st; save(); render(); },
+  examCopy() { (navigator.clipboard ? navigator.clipboard.writeText(examText()) : Promise.reject()).then(() => toast('Résumé copié')).catch(() => toast('Copie impossible')); },
   addClub() { S.clubs.push({id: uid(), name: 'Aéroclub', base: '', regs: [], rate: 15, km: 0}); save(); render(); },
   delClub(i) { if (!confirm('Supprimer cet aéroclub ?')) return; S.clubs.splice(+i, 1); save(); render(); },
   impDo() {
@@ -2628,6 +2854,13 @@ document.addEventListener('change', e => {
     const out = {};
     for (const l of t.value.split('\n')) { const m = l.match(/^\s*([A-Za-z]{4})\s*=\s*(.*)$/); if (!m) continue; const [elev, tosa, rwys] = m[2].split(';').map(x => x.trim()); out[m[1].toUpperCase()] = {elev: elev === '' ? null : +elev, tosa: +tosa || '', rwys: (rwys || '').toUpperCase()}; }
     S.brief.ads = out; save(); toast('Enregistré');
+  }
+  if (t.dataset.rv) { S.reval[t.dataset.rv] = t.value; save(); render(); }
+  if (t.dataset.ex && S.exam) { const k = t.dataset.ex; S.exam[k] = k === 'me' ? !!t.value : t.value; save(); if (k === 'me') render(); }
+  if (t.dataset.pf) {
+    const k = t.dataset.pf; S.perf[k] = ['ad', 'rwy'].includes(k) ? t.value.trim().toUpperCase() : t.value.trim();
+    if (k === 'ad') { S.perf.rwy = ''; if (S.perf.ad === 'GCLB' && !S.perf.toda) { S.perf.toda = '800'; S.perf.lda = '800'; } }
+    save(); render();
   }
   if (t.dataset.perkm) { const n = parseFloat(t.value.replace(',', '.')); S.perKm = isNaN(n) ? 0 : n; save(); toast('Enregistré'); }
   if (t.dataset.ck) {
