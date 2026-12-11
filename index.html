@@ -43,7 +43,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 nav.tabs{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100vw;overflow:hidden;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:60px;min-width:0;padding:0 1px;color:var(--mute);text-decoration:none;font-size:11px;letter-spacing:-.01em;line-height:1.2;font-weight:600}
 nav.tabs a span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::after{content:'';position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#e53935}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc)}
+nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{position:relative}nav.tabs a.badge::after{content:'';position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#e53935}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 </style>
@@ -68,13 +68,14 @@ nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::a
 <main id="app"><p class="muted">Chargement…</p></main>
 <nav class="tabs" id="tabs">
   <a href="#vols" data-v="vols" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-20-6 4 6-4 6z"/></svg><span>Vols</span></a>
+  <a href="#accueil" data-v="accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span>Accueil</span></a>
   <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Logbook</span></a>
   <a href="#debriefs" data-v="debriefs" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Débriefs</span></a>
   <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg><span>Météo</span></a>
   <a href="#briefings" data-v="briefings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v3h6V3M9 11h6M9 15h4"/></svg><span>Briefings</span></a>
   <a href="#previsions" data-v="previsions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18"/><path d="M4 15l14-6 2 2-12 6-4-2z"/><path d="M9 11l-3-4h2l5 3"/></svg><span>Prévisions</span></a>
   <a href="#tools" data-v="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.6-.6-2.3z"/></svg><span>Tools</span></a>
-  <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Réglages</span></a>
+  <a href="#reglages" data-v="reglages" class="navset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Réglages</span></a>
 </nav>
 <div class="toast" id="toast"></div>
 <style>
@@ -85,6 +86,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::a
   nav.tabs::before{content:'Flight Instructor tools';font-weight:700;font-size:15px;color:var(--ink);padding:4px 12px 14px}
   nav.tabs a{flex-direction:row;justify-content:flex-start;gap:12px;height:44px;padding:0 12px;border-radius:8px;font-size:15px;letter-spacing:0}
   nav.tabs a:hover{background:var(--bg);color:var(--ink)}
+  nav.tabs a.navset{display:flex}
   nav.tabs a.on{background:color-mix(in srgb,var(--acc) 12%,transparent)}
   nav.tabs a.badge::after{top:12px;left:30px}
   .clocks{grid-template-columns:repeat(3,minmax(0,200px));justify-content:center;gap:24px}
@@ -106,6 +108,10 @@ nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::a
 .rvs{font-weight:700}.rvs.ok{color:var(--ok)}.rvs.ko{color:var(--warn)}.rvs.wait{color:var(--mute)}
 .ex{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
 .exb{display:flex;gap:4px}.exb button{min-width:44px;padding:6px}.exb button.on.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.exb button.on.ko{background:#d23b2b;color:#fff;border-color:#d23b2b}
+.hw{padding:8px 0;border-top:1px solid var(--line)}.hw:first-of-type{border-top:0}
+.hw .mono{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;margin:4px 0;word-break:break-word}
+.hp{display:flex;flex-wrap:wrap;gap:4px}.hp .verdict{margin:0}
+a.btn.gear{display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:8px}
 .card.brief p{margin:6px 0;font-size:15px}.card.brief h3{margin-bottom:6px}
 .pill.warnp{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
 .pill.bill.acv{background:color-mix(in srgb,var(--ok) 14%,transparent);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
@@ -938,7 +944,7 @@ async function fetchWx() {
     wxState.error = e.message === 'Failed to fetch' ? 'Pas de réseau : affichage des dernières données reçues.' : e.message;
   }
   wxState.loading = false;
-  if (current() === 'meteo') render();
+  if (['meteo', 'accueil'].includes(current())) render();
 }
 
 // ---------- VFR estimate from METAR + TAF ----------
@@ -2215,7 +2221,7 @@ async function gcalSync(quiet) {
   } catch (e) { gcalState.error = e.message === 'Failed to fetch' ? 'Pas de réseau : agenda de la dernière synchronisation.' : e.message; }
   gcalState.busy = false;
   // An automatic sync only redraws the page when something visible changed (keeps fields being typed in)
-  if (!quiet || /récupér/.test(driveState.msg || '') || ['briefings', 'meteo'].includes(current())) render();
+  if (!quiet || /récupér/.test(driveState.msg || '') || ['briefings', 'meteo', 'accueil'].includes(current())) render();
   syncChip();
   if (!quiet && driveState.msg && !driveState.error) toast(driveState.msg);
   else if (quiet && /Données récupérées/.test(driveState.msg || '')) toast(driveState.msg);
@@ -2501,6 +2507,65 @@ async function driveSync(H, interactive = true) {
   return 'Drive déjà à jour';
 }
 
+// ---------- Home: the essentials of the day on one screen ----------
+const homeOl = {};
+// Today's VFR outlook per base, computed from the cached model data (no new download while it is fresh)
+async function loadHomeOutlook(site) {
+  const cfg = FC_SITES[site], date = FIT_FORECAST.localDate(Date.now(), cfg.tz);
+  if (homeOl[site] && homeOl[site].date === date && Date.now() - homeOl[site].at < 30 * 60e3) return;
+  homeOl[site] = {date, at: Date.now(), busy: true};
+  try {
+    const tf = trackedFetch();
+    const r = await FIT_FORECAST.dayOutlook({lat: cfg.lat, lon: cfg.lon, tz: cfg.tz, date, kinds: cfg.kinds, min: S.wx.min, solo: cfg.solo ? soloRule(cfg) : null, circuit: circuitRule(site), fetchFn: tf.fn});
+    homeOl[site] = {date, at: Date.now(), r};
+  } catch (e) { homeOl[site] = {date, at: Date.now(), error: true}; }
+  if (current() === 'accueil') render();
+}
+const pctCls = p => (p == null ? 'v-na' : p >= 70 ? 'v-ok' : p >= 40 ? 'v-mid' : 'v-ko');
+function homeWxLine(site) {
+  const cfg = FC_SITES[site], m = (wxCache.metar || {})[cfg.ad], o = homeOl[site];
+  const now = Date.now(), per = o && o.r ? o.r.periods.filter(p => p.end > now) : [];
+  return `<div class="hw"><div class="top" style="margin:0"><b>${esc(cfg.ad)} <span class="muted" style="font-weight:400">${esc(cfg.client)}</span></b>${m && m.cat ? `<span class="cat ${esc(m.cat)}">${esc(m.cat)}</span>` : ''}</div>
+    <div class="mono">${m ? esc(m.raw) : '<span class="muted">Pas de METAR en cache</span>'}</div>
+    ${per.length ? `<div class="hp">${per.map(p => `<span class="verdict ${pctCls(p.p)}">${esc(p.label)} ${p.p == null ? '—' : p.p + ' %'}</span>`).join('')}${o.r.solo && o.r.solo.end > now ? `<span class="verdict ${pctCls(o.r.solo.p)}">Solo ${o.r.solo.p ?? '—'} %</span>` : ''}</div>` : o && o.busy ? '<div class="muted">Prévision en cours…</div>' : ''}
+  </div>`;
+}
+function viewHome() {
+  const G = S.brief.gcal, now = Date.now(), ym = today().slice(0, 7);
+  // Next flights from the calendar (activity calendars only)
+  const next = (G.events || []).filter(e => roleInfo(calRole(e.cal)) && Date.parse(e.end || e.start) > now).slice(0, 3);
+  // Deadlines within 90 days
+  const dls = (S.deadlines || []).filter(d => d.date && daysTo(d.date) <= 90).sort((a, b) => a.date.localeCompare(b.date));
+  // This month
+  const mt = monthTotals(ym), lb = (S.mfb || []).filter(m => m.date.startsWith(ym) && !m.sim), lbMin = lb.reduce((a, m) => a + m.durMin, 0);
+  const fiMin = (S.mfb || []).filter(m => m.date.startsWith(ym)).reduce((a, m) => a + m.fi + m.isim, 0);
+  const club = S.clubs.reduce((a, c) => a + clubTotals(ym, c).cap, 0);
+  const ix = billIndex(), unbilled = (S.mfb || []).filter(m => m.date.startsWith(ym) && !ix[m.id] && !clubOf(m) && fiOf(m) && fleetClient(m)).length;
+  const hello = new Date().getHours() < 18 ? 'Bonjour' : 'Bonsoir';
+  return `<div class="top"><h2>${hello}</h2><a class="btn gear" href="#reglages" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a></div>
+  <p class="muted" style="margin:0 0 4px">${esc(new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'}))}</p>
+  <div class="fcgrid">
+  <div class="card"><div class="top" style="margin-top:0"><h3>Prochains vols</h3><a href="#briefings" class="muted">Briefings ›</a></div>
+    ${next.map(e => { const ri = roleInfo(calRole(e.cal)), d = localIso(e.start);
+      return `<div class="lb" data-act="homeBrief" data-id="${esc(e.id)}" style="cursor:pointer"><div><b>${esc(evTime(e.start, ri.tz))}</b><br><span class="muted" style="font-size:12px">${d === today() ? 'aujourd’hui' : esc(fmtDate(d).slice(0, 5))}</span></div>
+        <div class="lbm"><b>${esc(e.title || 'Sans titre')}</b>${e.loc ? `<br><span class="muted">${esc(e.loc)}</span>` : ''}</div><div><span class="pill bill">${esc(ri.label)}</span></div></div>`; }).join('')
+      || `<p class="muted">${G.ok ? 'Aucun vol à venir dans l’agenda synchronisé.' : 'Connecte Google Agenda dans Réglages pour voir tes prochains vols.'}</p>`}
+  </div>
+  <div class="card"><div class="top" style="margin-top:0"><h3>Météo des bases</h3><a href="#previsions" class="muted">Prévisions ›</a></div>
+    ${Object.keys(FC_SITES).map(homeWxLine).join('')}
+    <p class="muted" style="margin:6px 0 0">${wxCache.t ? 'METAR reçus ' + esc(ago(wxCache.t)) : 'Ajoute ta clé CheckWX dans Réglages pour les METAR'} · prévision du jour, VFR</p></div>
+  <div class="card"><div class="top" style="margin-top:0"><h3>Échéances</h3><a href="#tools" data-act="homeTool" data-id="reval" class="muted">Prorogations ›</a></div>
+    ${dls.map(d => { const n = daysTo(d.date); return `<div class="rv"><span class="rvs ${n < 0 ? 'ko' : n <= 30 ? 'ko' : 'wait'}">${n < 0 ? '!' : '•'}</span><span>${esc(d.name)}</span><b class="right nowrap">${n < 0 ? 'expirée' : n === 0 ? 'aujourd’hui' : 'J−' + n}</b></div>`; }).join('')
+      || '<p class="muted">Rien dans les 90 prochains jours.</p>'}</div>
+  <div class="card"><div class="top" style="margin-top:0"><h3>${esc(monthLabel(ym)[0].toUpperCase() + monthLabel(ym).slice(1))}</h3><a href="#factu" class="muted">Logbook ›</a></div>
+    <div class="sub" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+      <div><span class="muted">Heures de vol</span><br><b style="font-size:22px">${hhmm(lbMin)}</b><br><span class="muted">${lb.length} vol${lb.length > 1 ? 's' : ''} · ${hhmm(fiMin)} d’instruction</span></div>
+      <div><span class="muted">Facturé</span><br><b style="font-size:22px">${eur(mt.ht)}</b><br><span class="muted">HT${club ? ' · aéroclubs ' + eur(club) : ''}</span></div>
+    </div>
+    ${unbilled ? `<p class="warn" style="margin:8px 0 0">${unbilled} vol${unbilled > 1 ? 's' : ''} d’instruction sans facture ce mois-ci.</p>` : ''}</div>
+  </div>`;
+}
+
 // ---------- Settings ----------
 function clientSummary(c) {
   if (c.mode === 'tiers') return `Blocs ${(c.tiers || []).map(t => `${t.name} ${dec(t.ttc)} €`).join(' / ')} TTC`;
@@ -2614,18 +2679,18 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v43</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v44</p>`;
 }
 
 
 // ---------- Router ----------
-const VIEWS = {vols: viewFlights, factu: viewBilling, briefings: viewBriefings, debriefs: viewDebriefs, meteo: viewWeather, previsions: viewPrevisions, tools: viewTools, reglages: viewSettings};
+const VIEWS = {accueil: viewHome, vols: viewFlights, factu: viewBilling, briefings: viewBriefings, debriefs: viewDebriefs, meteo: viewWeather, previsions: viewPrevisions, tools: viewTools, reglages: viewSettings};
 const HIDDEN_VIEWS = ['vols', 'debriefs']; // hidden for now, kept for later
 function current() {
   let h = location.hash.slice(1);
   if (h === 'heures') h = 'tools';
   if (h === 'lumiere') { ui.tool = 'light'; try { history.replaceState(null, '', '#tools'); } catch (e) {} h = 'tools'; }
-  if (h === 'astonfly' || h === 'canavia') { ui.fcSite = h; try { localStorage.setItem('kitfi.fcsite', h); history.replaceState(null, '', '#previsions'); } catch (e) {} h = 'previsions'; } return VIEWS[h] && !HIDDEN_VIEWS.includes(h) ? h : 'factu'; }
+  if (h === 'astonfly' || h === 'canavia') { ui.fcSite = h; try { localStorage.setItem('kitfi.fcsite', h); history.replaceState(null, '', '#previsions'); } catch (e) {} h = 'previsions'; } return VIEWS[h] && !HIDDEN_VIEWS.includes(h) ? h : 'accueil'; }
 function render() {
   const v = current();
   $('#app').innerHTML = VIEWS[v]();
@@ -2641,9 +2706,10 @@ function render() {
   if (v === 'previsions' && window.FIT_FORECAST && FIT_FORECAST.dayOutlook && !ol.busy[fs] && !ol.error[fs] && (!fcCache[fs] || fcCache[fs].key !== fcKey(fs) || Date.now() - (fcCache[fs].checked || fcCache[fs].t) > 3600000)) loadOutlook(fs);
   if (v === 'meteo' && S.wx.sortGeo && !geo.busy && (!myPos || Date.now() - myPos.t > 600000)) locate(true);
   // Refresh weather when opening the page with data older than 30 minutes (METAR are issued every 30 min)
-  if (v === 'meteo' && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 1800000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) {
+  if (v === 'accueil' && window.FIT_FORECAST && FIT_FORECAST.dayOutlook) for (const site of Object.keys(FC_SITES)) if (!homeOl[site] || (!homeOl[site].busy && Date.now() - homeOl[site].at > 30 * 60e3) || homeOl[site].date !== FIT_FORECAST.localDate(Date.now(), FC_SITES[site].tz)) loadHomeOutlook(site);
+  if ((v === 'meteo' || v === 'accueil') && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 1800000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) {
     wxState.lastTry = Date.now();
-    if (tokValid() && !gcalState.busy) gcalSync(true).then(() => { if (Date.now() - wxCache.t > 1800000) fetchWx(); else if (current() === 'meteo') render(); });
+    if (tokValid() && !gcalState.busy) gcalSync(true).then(() => { if (Date.now() - wxCache.t > 1800000) fetchWx(); else if (['meteo', 'accueil'].includes(current())) render(); });
     else fetchWx();
   }
 }
@@ -2754,6 +2820,8 @@ const ACT = {
   examNew() { if (S.exam && Object.keys(S.exam.st).length && !confirm('Effacer le test en cours ?')) return; S.exam = examNew(); save(); render(); },
   examSet(v) { const [k, st] = v.split(':'); S.exam.st[k] = S.exam.st[k] === st ? '' : st; save(); render(); },
   examCopy() { (navigator.clipboard ? navigator.clipboard.writeText(examText()) : Promise.reject()).then(() => toast('Résumé copié')).catch(() => toast('Copie impossible')); },
+  homeBrief(id) { const e = (S.brief.gcal.events || []).find(x => x.id === id); if (e) { ui.brief = newBrief(e); ui.briefDay = localIso(e.start); location.hash = '#briefings'; } },
+  homeTool(t) { ui.tool = t; location.hash = '#tools'; render(); },
   addClub() { S.clubs.push({id: uid(), name: 'Aéroclub', base: '', regs: [], rate: 15, km: 0}); save(); render(); },
   delClub(i) { if (!confirm('Supprimer cet aéroclub ?')) return; S.clubs.splice(+i, 1); save(); render(); },
   impDo() {
