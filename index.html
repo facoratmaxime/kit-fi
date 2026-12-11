@@ -19,7 +19,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{margin:0;max-width:100vw;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+body{margin:0;max-width:100vw;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 h1,h2,h3{line-height:1.1;margin:0}h2{font-size:22px}h3{font-size:17px}
 main{max-width:760px;margin:0 auto;padding:12px 16px 24px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
@@ -71,11 +71,11 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 @keyframes spFade{from{opacity:0}to{opacity:1}}
 @keyframes spFly{from{transform:translate(-230px,230px) scale(.7);opacity:0}30%{opacity:1}to{transform:none;opacity:1}}
 @keyframes spTxt{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100vw;overflow:hidden;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:60px;min-width:0;padding:0 1px;color:var(--mute);text-decoration:none;font-size:11px;letter-spacing:-.01em;line-height:1.2;font-weight:600}
+nav.tabs{position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));overflow:hidden;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding:5px;background:color-mix(in srgb,var(--card) 86%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1px solid var(--line);border-radius:30px;box-shadow:0 10px 30px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08);z-index:5}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:52px;min-width:0;padding:0;border-radius:25px;color:var(--mute);text-decoration:none;font-size:10.5px;letter-spacing:-.02em;line-height:1.2;font-weight:600}
 nav.tabs a span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{position:relative}nav.tabs a.badge::after{content:'';position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#e53935}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc)}
-.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{position:relative}nav.tabs a.badge::after{content:'';position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#e53935}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,transparent)}nav.tabs a{transition:background .2s,color .2s}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 </style>
 <style>
@@ -113,7 +113,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{positi
 /* Desktop: side navigation, wider content, forecast cards side by side */
 @media (min-width:1000px){
   body{padding-bottom:0;padding-left:224px}
-  nav.tabs{top:0;bottom:0;right:auto;width:224px;display:flex;flex-direction:column;gap:2px;padding:16px 10px;border-top:0;border-right:1px solid var(--line)}
+  nav.tabs{top:0;bottom:0;left:0;right:auto;width:224px;display:flex;flex-direction:column;gap:2px;padding:16px 10px;background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:none}
   nav.tabs::before{content:'Flight Instructor tools';font-weight:700;font-size:14px;white-space:nowrap;color:var(--ink);padding:4px 12px 14px 46px;background:url(icon-192.png) 10px 0/28px 28px no-repeat;min-height:28px;line-height:24px}
   nav.tabs a{flex-direction:row;justify-content:flex-start;gap:12px;height:44px;padding:0 12px;border-radius:8px;font-size:15px;letter-spacing:0}
   nav.tabs a:hover{background:var(--bg);color:var(--ink)}
@@ -2745,7 +2745,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v54</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v55</p>`;
 }
 
 
