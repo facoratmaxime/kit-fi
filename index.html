@@ -2101,6 +2101,8 @@ const knownReg = r => S.clients.some(c => inFleet(c.fleet, r)) || S.clubs.some(c
 const eventRegs = txt => [...String(txt).toUpperCase().matchAll(/\b(F-?[A-Z]{4}|EC-?[A-Z]{3}|D-?E[A-Z]{3})\b/g)]
   .map(m => ({raw: m[1], reg: m[1].includes('-') ? m[1] : m[1].replace(/^(EC|F|D)/, '$1-')})).filter(x => x.raw.includes('-') || knownReg(x.reg)).map(x => x.reg);
 const isGround = ev => !eventRegs([ev.title, ev.desc].join(' ')).length && /ground|class|course|standardi|aula|theory|cours|th[eé]orie|meeting|r[eé]union|occ\b/i.test([ev.title, ev.loc].join(' '));
+const examCand = ev => { const m = /^\s*examen\s+ppl\s*[-–—:]\s*(.+?)\s*$/i.exec(ev.title || ''); return m ? m[1] : ''; };
+const evInfo = ev => (examCand(ev) ? (roleInfo(calRole(ev.cal)) ? {...roleInfo(calRole(ev.cal)), label: 'Examen PPL', exam: true} : {label: 'Examen PPL', kind: 'astonfly', base: '', tz: 'Europe/Paris', exam: true}) : roleInfo(calRole(ev.cal)));
 const evTime = (iso, tz) => new Date(iso).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit', timeZone: tz || undefined});
 
 // Guess the briefing fields from a calendar event (client, registration, aerodromes)
@@ -2232,15 +2234,15 @@ async function gcalSync(quiet) {
 function viewBriefings() {
   const G = S.brief.gcal, day = ui.briefDay || today();
   const dayEvs = (G.events || []).filter(e => localIso(e.start) === day);
-  const evs = dayEvs.filter(e => roleInfo(calRole(e.cal))), hidden = dayEvs.length - evs.length;
+  const evs = dayEvs.filter(e => evInfo(e)), hidden = dayEvs.length - evs.length;
   const b = ui.brief;
   const days = [0, 1, 2].map(i => { const d = new Date(); d.setDate(d.getDate() + i); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); });
   let html = `<div class="top"><h2>Briefings</h2></div>
   <div class="seg" style="grid-template-columns:repeat(3,1fr);margin:6px 0" role="radiogroup" aria-label="Jour">
     ${days.map((d, i) => `<label><input type="radio" name="bday" value="${d}"${d === day ? ' checked' : ''}><span>${['Aujourd’hui', 'Demain', 'Après-demain'][i]}</span></label>`).join('')}</div>
   <div class="card"><div class="top" style="margin-top:0"><h3>Vols prévus</h3><span class="muted">${G.t ? 'agenda ' + esc(ago(G.t)) : 'agenda non synchronisé'}</span></div>
-    ${evs.map(e => { const ri = roleInfo(calRole(e.cal)), tz = ri.tz, other = tz !== Intl.DateTimeFormat().resolvedOptions().timeZone;
-      return `<div class="lb" data-act="briefEv" data-id="${esc(e.id)}" style="cursor:pointer"><div><b>${esc(evTime(e.start, tz))}</b><br><span class="muted" style="font-size:12px">${e.end ? esc(evTime(e.end, tz)) : ''}${other ? (tz === 'Atlantic/Canary' ? ' Canaries' : ' Paris') : ''}</span></div>
+    ${evs.map(e => { const ri = evInfo(e), tz = ri.tz, other = tz !== Intl.DateTimeFormat().resolvedOptions().timeZone;
+      return `<div class="lb" data-act="${ri.exam ? 'examEv' : 'briefEv'}" data-id="${esc(e.id)}" style="cursor:pointer"><div><b>${esc(evTime(e.start, tz))}</b><br><span class="muted" style="font-size:12px">${e.end ? esc(evTime(e.end, tz)) : ''}${other ? (tz === 'Atlantic/Canary' ? ' Canaries' : ' Paris') : ''}</span></div>
       <div class="lbm"><b>${esc(e.title || 'Sans titre')}</b>${e.loc ? `<br><span class="muted">${esc(e.loc)}</span>` : ''}</div><div class="right"><span class="pill bill">${esc(ri.label)}</span>${isGround(e) ? '<br><span class="pill">Sol</span>' : ''}</div></div>`; }).join('')
       || `<p class="muted">${G.clientId ? 'Aucun vol ce jour-là dans l’agenda synchronisé.' : 'Connecte Google dans Réglages › Synchronisation et agenda, ou prépare un briefing manuellement.'}</p>`}
     ${hidden ? `<p class="muted" style="margin:6px 0 0">${hidden} événement${hidden > 1 ? 's' : ''} d’agendas perso masqué${hidden > 1 ? 's' : ''}.</p>` : ''}
@@ -2358,7 +2360,7 @@ const PPL_TEST = [
   ['5', 'Procédures anormales et d’urgence', [['a', 'Simulated engine failure after take-off (SE only)', false, 'se'], ['b', 'Simulated forced landing (SE only)', true, 'se'], ['c', 'Simulated precautionary landing (SE only)', false, 'se'], ['d', 'Simulated emergencies'], ['e', 'Oral questions']]],
   ['6', 'Vol asymétrique simulé (ME)', [['a', 'Simulated engine failure during take-off (at a safe altitude)'], ['b', 'Asymmetric approach and go-around'], ['c', 'Asymmetric approach and full stop landing'], ['d', 'Engine shutdown and restart'], ['e', 'ATC compliance, R/T procedures or airmanship'], ['f', 'As determined by the FE: class or type rating items (systems, autopilot, pressurisation, de-icing)'], ['g', 'Oral questions']], 'me']
 ];
-const examNew = () => ({cand: '', date: today(), reg: '', me: false, st: {}, notes: ''});
+const examNew = () => ({cand: '', date: today(), reg: '', place: '', ev: '', me: false, st: {}, notes: ''});
 function examResult(E) {
   const secs = PPL_TEST.filter(s => s[3] !== 'me' || E.me);
   const res = secs.map(([n, title, items]) => {
@@ -2379,6 +2381,7 @@ function viewExam() {
     <div><label>Candidat</label><input data-ex="cand" value="${esc(E.cand)}"></div>
     <div><label>Date</label><input type="date" data-ex="date" value="${esc(E.date)}"></div>
     <div><label>Avion</label><input data-ex="reg" value="${esc(E.reg)}" style="text-transform:uppercase"></div>
+    <div><label>Lieu</label><input data-ex="place" value="${esc(E.place || '')}"></div>
     <div><label>Classe</label><select data-ex="me"><option value="">Monomoteur</option><option value="1"${E.me ? ' selected' : ''}>Multimoteur</option></select></div>
   </div></div>
   <div class="card"><div class="top" style="margin-top:0"><h3>${esc(R.verdict)}</h3><span class="muted">${R.res.filter(r => r.done === 'ok').length}/${R.res.length} sections réussies</span></div>
@@ -2393,7 +2396,7 @@ function viewExam() {
 }
 function examText() {
   const E = S.exam, R = examResult(E);
-  const L = [`EXAMEN PRATIQUE PPL(A) — ${E.cand || '—'} — ${fmtDate(E.date)} — ${E.reg || '—'} (${E.me ? 'ME' : 'SE'})`, `Résultat : ${R.verdict}`, ''];
+  const L = [`EXAMEN PRATIQUE PPL(A) — ${E.cand || '—'} — ${fmtDate(E.date)}${E.place ? ' — ' + E.place : ''} — ${E.reg || '—'} (${E.me ? 'ME' : 'SE'})`, `Résultat : ${R.verdict}`, ''];
   for (const r of R.res) L.push(`Section ${r.n} (${r.title}) : ${r.done === 'ok' ? 'réussie' : r.done === 'ko' ? 'échouée — ' + r.ko.map(x => r.n + '.' + x[0]).join(', ') : 'non terminée'}`);
   if (E.notes.trim()) L.push('', 'Notes :', E.notes.trim());
   return L.join('\n');
@@ -2533,7 +2536,7 @@ function homeWxLine(site) {
 function viewHome() {
   const G = S.brief.gcal, now = Date.now(), ym = today().slice(0, 7);
   // Next flights from the calendar (activity calendars only)
-  const next = (G.events || []).filter(e => roleInfo(calRole(e.cal)) && Date.parse(e.end || e.start) > now).slice(0, 3);
+  const next = (G.events || []).filter(e => evInfo(e) && Date.parse(e.end || e.start) > now).slice(0, 3);
   // Deadlines within 90 days
   const dls = (S.deadlines || []).filter(d => d.date && daysTo(d.date) <= 90).sort((a, b) => a.date.localeCompare(b.date));
   // This month
@@ -2546,8 +2549,8 @@ function viewHome() {
   <p class="muted" style="margin:0 0 4px">${esc(new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'}))}</p>
   <div class="fcgrid">
   <div class="card"><div class="top" style="margin-top:0"><h3>Prochains vols</h3><a href="#briefings" class="muted">Briefings ›</a></div>
-    ${next.map(e => { const ri = roleInfo(calRole(e.cal)), d = localIso(e.start);
-      return `<div class="lb" data-act="homeBrief" data-id="${esc(e.id)}" style="cursor:pointer"><div><b>${esc(evTime(e.start, ri.tz))}</b><br><span class="muted" style="font-size:12px">${d === today() ? 'aujourd’hui' : esc(fmtDate(d).slice(0, 5))}</span></div>
+    ${next.map(e => { const ri = evInfo(e), d = localIso(e.start);
+      return `<div class="lb" data-act="${ri.exam ? 'examEv' : 'homeBrief'}" data-id="${esc(e.id)}" style="cursor:pointer"><div><b>${esc(evTime(e.start, ri.tz))}</b><br><span class="muted" style="font-size:12px">${d === today() ? 'aujourd’hui' : esc(fmtDate(d).slice(0, 5))}</span></div>
         <div class="lbm"><b>${esc(e.title || 'Sans titre')}</b>${e.loc ? `<br><span class="muted">${esc(e.loc)}</span>` : ''}</div><div><span class="pill bill">${esc(ri.label)}</span></div></div>`; }).join('')
       || `<p class="muted">${G.ok ? 'Aucun vol à venir dans l’agenda synchronisé.' : 'Connecte Google Agenda dans Réglages pour voir tes prochains vols.'}</p>`}
   </div>
@@ -2679,7 +2682,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v44</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v45</p>`;
 }
 
 
@@ -2816,6 +2819,17 @@ const ACT = {
   briefCopy() {
     const txt = briefText(ui.brief).map(([h, l]) => h + '\n' + l.join('\n')).join('\n\n');
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Briefing copié')).catch(() => toast('Copie impossible'));
+  },
+  examEv(id) {
+    const e = (S.brief.gcal.events || []).find(x => x.id === id); if (!e) return;
+    const E = S.exam;
+    if (!E || E.ev !== e.id) {
+      if (E && Object.keys(E.st || {}).length && !confirm(`Un test est en cours (${E.cand || 'sans nom'}). Le remplacer par l’examen de ${examCand(e)} ?`)) return;
+      const reg = eventRegs([e.title, e.desc, e.loc].join(' '))[0] || '';
+      S.exam = {...examNew(), cand: examCand(e), date: localIso(e.start), place: e.loc || '', reg, ev: e.id, me: /AMEL/.test((S.mfb || []).slice().reverse().find(m => reg && normReg(m.reg) === normReg(reg))?.cls || '')};
+      save();
+    }
+    ui.tool = 'exam'; location.hash = '#tools'; render();
   },
   examNew() { if (S.exam && Object.keys(S.exam.st).length && !confirm('Effacer le test en cours ?')) return; S.exam = examNew(); save(); render(); },
   examSet(v) { const [k, st] = v.split(':'); S.exam.st[k] = S.exam.st[k] === st ? '' : st; save(); render(); },
