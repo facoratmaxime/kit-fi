@@ -73,6 +73,26 @@ nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::a
   <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Réglages</span></a>
 </nav>
 <div class="toast" id="toast"></div>
+<style>
+/* Desktop: side navigation, wider content, forecast cards side by side */
+@media (min-width:1000px){
+  body{padding-bottom:0;padding-left:224px}
+  nav.tabs{top:0;bottom:0;right:auto;width:224px;display:flex;flex-direction:column;gap:2px;padding:16px 10px;border-top:0;border-right:1px solid var(--line)}
+  nav.tabs::before{content:'Flight Instructor tools';font-weight:700;font-size:15px;color:var(--ink);padding:4px 12px 14px}
+  nav.tabs a{flex-direction:row;justify-content:flex-start;gap:12px;height:44px;padding:0 12px;border-radius:8px;font-size:15px;letter-spacing:0}
+  nav.tabs a:hover{background:var(--bg);color:var(--ink)}
+  nav.tabs a.on{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+  nav.tabs a.badge::after{top:12px;left:30px}
+  .clocks{grid-template-columns:repeat(3,minmax(0,200px));justify-content:center;gap:24px}
+  .nights{padding:6px 32px}
+  .night{max-width:1056px;grid-template-columns:20px 44px max-content max-content;column-gap:10px;justify-content:start}
+  main{max-width:1120px;padding:16px 32px 40px}
+  .fcgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
+  .fcgrid>.card{margin:12px 0 0}
+  .toast{bottom:24px}
+}
+@media (min-width:1500px){.fcgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
 
 <style>
 .flight{display:grid;grid-template-columns:1fr auto;gap:2px 12px}
@@ -1336,7 +1356,7 @@ function viewForecast(site) {
   if (ifr) return head + viewIfr(site);
   return head + `<p class="muted" style="margin:8px 0 0"><b>${esc(cfg.ad)} ${esc(cfg.name)}</b> · ${esc(dayLabel(fcDate(site)))} · ${tzName}</p>
   ${ol.error[site] ? `<p class="warn">${esc(ol.error[site])}</p>` : ''}
-  ${c ? (cfg.solo ? soloCard(c.r, cfg) : '') + circuitCard(c.r, site) + c.r.periods.map(pr => periodCard(pr, cfg.tz)).join('') : `<div class="card muted">${busy ? 'Calcul en cours…' : 'Pas encore de prévision pour ce jour.'}</div>`}
+  ${c ? `<div class="fcgrid">${(cfg.solo ? soloCard(c.r, cfg) : '') + circuitCard(c.r, site) + c.r.periods.map(pr => periodCard(pr, cfg.tz)).join('')}</div>` : `<div class="card muted">${busy ? 'Calcul en cours…' : 'Pas encore de prévision pour ce jour.'}</div>`}
   <p class="muted">Matin : du début du crépuscule civil à 13 h · après-midi : de 13 h à la fin du crépuscule civil · nuit : de la fin du crépuscule civil du soir au début du crépuscule civil du matin (définition SERA). Vert : au moins 75 % des modèles en VFR${c ? ` · modèles utilisés : ${c.r.models.length}/4 · calcul ${esc(ago(c.t))}` : ''}.</p>
   <p class="muted">Jour : minima de l’onglet Météo (visi ≥ ${dec(S.wx.min.vis)} m, plafond ≥ ${dec(S.wx.min.ceil)} ft, vent ≤ ${dec(S.wx.min.gust)} kt). Prévision Météo-France, ICON, ECMWF et GFS via Open-Meteo ; plafond estimé à partir de la couverture nuageuse basse et de l’écart température / point de rosée. Indicatif : confirme avec le TAF et le briefing officiel.</p>
   ${cfg.notify ? `<div class="card">
@@ -1397,7 +1417,7 @@ function viewIfr(site) {
   <select id="ifr_dest">${I.ads.filter(a => a.iap).map(a => `<option value="${esc(a.id)}"${a.id === I.dest ? ' selected' : ''}>${esc(a.id)} ${esc(a.name)}</option>`).join('')}</select>
   <p class="muted" style="margin:6px 0 0">${esc(dayLabel(fcDate(site)))}${D ? ' · ' + esc(appSummary(D)) : ''}</p>
   ${ifrState.error[site] ? `<p class="warn">${esc(ifrState.error[site])}</p>` : ''}
-  ${c ? c.r.periods.map(pr => ifrPeriodCard(pr, cfg.tz, I)).join('') : `<div class="card muted">${busy ? 'Calcul en cours…' : ifrState.error[site] ? 'Corrige la donnée signalée puis actualise.' : 'Pas encore de prévision.'}</div>`}
+  ${c ? `<div class="fcgrid">${c.r.periods.map(pr => ifrPeriodCard(pr, cfg.tz, I)).join('')}</div>` : `<div class="card muted">${busy ? 'Calcul en cours…' : ifrState.error[site] ? 'Corrige la donnée signalée puis actualise.' : 'Pas encore de prévision.'}</div>`}
   <div class="card"><h3>Règles appliquées (Part-NCO)</h3>
     <ul class="fx" style="margin-top:4px">
       <li>Destination : visibilité ≥ minimum de l’approche, et plafond ≥ MDH pour une approche de type A (MDH ≥ 250 ft), à l’heure d’arrivée.</li>
@@ -1815,7 +1835,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v29</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v30</p>`;
 }
 
 
