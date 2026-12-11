@@ -2042,15 +2042,44 @@ function distNmAd(a, b) {
   return Math.round(2 * 3440.065 * Math.asin(Math.sqrt(h)));
 }
 
+// Activity of each Google calendar: chosen in Settings, otherwise guessed from the calendar name
+const squash = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function guessRole(name) {
+  const n = squash(name);
+  for (const c of S.clubs) if (squash(c.name) && n.includes(squash(c.name))) return 'club:' + c.id;
+  for (const c of S.clients) if (squash(c.name) && n.includes(squash(c.name))) return 'client:' + c.id;
+  return 'perso';
+}
+function calRole(calId) {
+  const G = S.brief.gcal, m = (G.map || {})[calId];
+  if (m) return m;
+  return guessRole(((G.list || []).find(c => c.id === calId) || {}).name);
+}
+function roleInfo(role) {
+  const [k, id] = String(role).split(':');
+  if (k === 'club') { const c = S.clubs.find(x => x.id === id); return c ? {label: c.name, kind: 'astonfly', base: c.base || 'LFPN', tz: 'Europe/Paris'} : null; }
+  if (k === 'client') { const c = S.clients.find(x => x.id === id); if (!c) return null; const cv = /canavia/i.test(c.name);
+    return {label: c.name, kind: cv ? 'canavia' : 'astonfly', base: cv ? 'GCLB' : /astonfly/i.test(c.name) ? 'LFPN' : '', tz: cv ? 'Atlantic/Canary' : 'Europe/Paris'}; }
+  return null;
+}
+const roleOptions = () => [['perso', 'Perso (masqué)'], ...S.clients.map(c => ['client:' + c.id, c.name]), ...S.clubs.map(c => ['club:' + c.id, c.name + ' (aéroclub)'])];
+// Registrations in an event: written with a dash, or without one when the aircraft is in a known fleet (so "FSADE" is not F-SADE)
+const knownReg = r => S.clients.some(c => inFleet(c.fleet, r)) || S.clubs.some(c => inFleet(c.regs, r));
+const eventRegs = txt => [...String(txt).toUpperCase().matchAll(/\b(F-?[A-Z]{4}|EC-?[A-Z]{3}|D-?E[A-Z]{3})\b/g)]
+  .map(m => ({raw: m[1], reg: m[1].includes('-') ? m[1] : m[1].replace(/^(EC|F|D)/, '$1-')})).filter(x => x.raw.includes('-') || knownReg(x.reg)).map(x => x.reg);
+const isGround = ev => !eventRegs([ev.title, ev.desc].join(' ')).length && /ground|class|course|standardi|aula|theory|cours|th[eé]orie|meeting|r[eé]union|occ\b/i.test([ev.title, ev.loc].join(' '));
+const evTime = (iso, tz) => new Date(iso).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit', timeZone: tz || undefined});
+
 // Guess the briefing fields from a calendar event (client, registration, aerodromes)
 function fromEvent(ev) {
   const txt = [ev.title, ev.desc, ev.loc].join(' ').toUpperCase();
-  const regs = [...txt.matchAll(/\b(F-?[A-Z]{4}|EC-?[A-Z]{3}|D-?E[A-Z]{3})\b/g)].map(m => m[1].includes('-') ? m[1] : m[1].replace(/^(F|EC|D)/, '$1-'));
+  const regs = eventRegs(txt);
   const reg = regs.find(r => S.clients.some(c => inFleet(c.fleet, r)) || S.clubs.some(c => inFleet(c.regs, r))) || regs[0] || '';
   const ads = [...txt.matchAll(/\b((?:LF|GC|LE)[A-Z]{2})\b/g)].map(m => m[1]);
-  const cl = S.clients.find(c => new RegExp(c.name.replace(/[^\w]/g, ''), 'i').test(txt)) || S.clients.find(c => reg && inFleet(c.fleet, reg));
-  const kind = cl ? briefClient(cl.id) : /^(EC|D-)/.test(reg) || ads.some(a => a.startsWith('GC')) ? 'canavia' : 'astonfly';
-  const base = kind === 'canavia' ? 'GCLB' : 'LFPN';
+  const info = roleInfo(calRole(ev.cal));
+  const cl = info ? null : S.clients.find(c => reg && inFleet(c.fleet, reg));
+  const kind = info ? info.kind : cl ? briefClient(cl.id) : /^(EC|D-)/.test(reg) || ads.some(a => a.startsWith('GC')) ? 'canavia' : 'astonfly';
+  const base = (info && info.base) || (kind === 'canavia' ? 'GCLB' : 'LFPN');
   return {kind, reg, type: typeOfReg(reg), dep: ads[0] || base, arr: ads[1] || ads[0] || base, time: ev.start, title: ev.title, ifr: /\bIFR|IR\b|SPIC|IRI/.test(txt)};
 }
 
@@ -2153,7 +2182,8 @@ async function gcalSync() {
 
 function viewBriefings() {
   const G = S.brief.gcal, day = ui.briefDay || today();
-  const evs = (G.events || []).filter(e => localIso(e.start) === day);
+  const dayEvs = (G.events || []).filter(e => localIso(e.start) === day);
+  const evs = dayEvs.filter(e => roleInfo(calRole(e.cal))), hidden = dayEvs.length - evs.length;
   const b = ui.brief;
   const days = [0, 1, 2].map(i => { const d = new Date(); d.setDate(d.getDate() + i); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); });
   let html = `<div class="top"><h2>Briefings</h2><button class="pri" data-act="gcalSync"${gcalState.busy ? ' disabled' : ''}>${gcalState.busy ? 'Synchro…' : 'Synchroniser'}</button></div>
@@ -2161,9 +2191,11 @@ function viewBriefings() {
     ${days.map((d, i) => `<label><input type="radio" name="bday" value="${d}"${d === day ? ' checked' : ''}><span>${['Aujourd’hui', 'Demain', 'Après-demain'][i]}</span></label>`).join('')}</div>
   ${gcalState.error ? `<p class="warn">${esc(gcalState.error)}</p>` : ''}
   <div class="card"><div class="top" style="margin-top:0"><h3>Vols prévus</h3><span class="muted">${G.t ? 'agenda ' + esc(ago(G.t)) : 'agenda non synchronisé'}</span></div>
-    ${evs.map(e => `<div class="lb" data-act="briefEv" data-id="${esc(e.id)}" style="cursor:pointer"><div><b>${esc(localHm(e.start))}</b><br><span class="muted" style="font-size:12px">${e.end ? esc(localHm(e.end)) : ''}</span></div>
-      <div class="lbm"><b>${esc(e.title || 'Sans titre')}</b>${e.loc ? `<br><span class="muted">${esc(e.loc)}</span>` : ''}</div><div><span class="pill">${esc(fromEvent(e).kind === 'canavia' ? 'Canavia' : 'Astonfly')}</span></div></div>`).join('')
-      || `<p class="muted">${G.clientId ? 'Aucun événement ce jour-là dans l’agenda synchronisé.' : 'Connecte ton agenda Google dans Réglages › Agenda, ou prépare un briefing manuellement.'}</p>`}
+    ${evs.map(e => { const ri = roleInfo(calRole(e.cal)), tz = ri.tz, other = tz !== Intl.DateTimeFormat().resolvedOptions().timeZone;
+      return `<div class="lb" data-act="briefEv" data-id="${esc(e.id)}" style="cursor:pointer"><div><b>${esc(evTime(e.start, tz))}</b><br><span class="muted" style="font-size:12px">${e.end ? esc(evTime(e.end, tz)) : ''}${other ? (tz === 'Atlantic/Canary' ? ' Canaries' : ' Paris') : ''}</span></div>
+      <div class="lbm"><b>${esc(e.title || 'Sans titre')}</b>${e.loc ? `<br><span class="muted">${esc(e.loc)}</span>` : ''}</div><div class="right"><span class="pill bill">${esc(ri.label)}</span>${isGround(e) ? '<br><span class="pill">Sol</span>' : ''}</div></div>`; }).join('')
+      || `<p class="muted">${G.clientId ? 'Aucun vol ce jour-là dans l’agenda synchronisé.' : 'Connecte ton agenda Google dans Réglages › Agenda, ou prépare un briefing manuellement.'}</p>`}
+    ${hidden ? `<p class="muted" style="margin:6px 0 0">${hidden} événement${hidden > 1 ? 's' : ''} d’agendas perso masqué${hidden > 1 ? 's' : ''}.</p>` : ''}
     <div class="bar"><button data-act="briefNew">Briefing sans agenda</button></div></div>`;
   if (!b) return html;
   const types = Object.keys(S.brief.types), met = metarOf(b.dep), br = bestRunway(b.dep, met);
@@ -2255,7 +2287,10 @@ function viewSettings() {
     <summary><div><h3>Agenda et briefings</h3><span class="muted">${S.brief.gcal.clientId ? 'Google Agenda configuré' : 'Google Agenda non configuré'} · ${Object.keys(S.brief.types).length} types d’avion</span></div></summary>
     <label for="s_gcid">Identifiant client OAuth Google (se termine par .apps.googleusercontent.com)</label>
     <input id="s_gcid" data-gc="clientId" value="${esc(S.brief.gcal.clientId)}" autocomplete="off" spellcheck="false">
-    ${(S.brief.gcal.list || []).length ? `<label>Agendas à lire</label>${S.brief.gcal.list.map(c => `<label class="chk"><input type="checkbox" data-gcal="${esc(c.id)}"${S.brief.gcal.cals.includes(c.id) ? ' checked' : ''}> ${esc(c.name)}${c.primary ? ' (principal)' : ''}</label>`).join('')}` : ''}
+    ${(S.brief.gcal.list || []).length ? `<label>Agendas à lire et activité associée</label>${S.brief.gcal.list.map(c => `<div class="row" style="align-items:center;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+      <label class="chk" style="margin:0"><input type="checkbox" data-gcal="${esc(c.id)}"${S.brief.gcal.cals.includes(c.id) ? ' checked' : ''}> ${esc(c.name)}${c.primary ? ' (principal)' : ''}</label>
+      <select data-gcrole="${esc(c.id)}" aria-label="Activité de ${esc(c.name)}">${roleOptions().map(([v, l]) => `<option value="${esc(v)}"${calRole(c.id) === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`).join('')}
+    <p class="muted">L’activité de chaque agenda décide du client, de la trame de briefing et du terrain de départ. Les agendas « Perso » sont lus mais masqués dans Briefings.</p>` : ''}
     <div class="bar"><button data-act="gcalSync">${S.brief.gcal.ok ? 'Synchroniser' : 'Connecter Google Agenda'}</button>${S.brief.gcal.ok ? '<button data-act="gcalForget">Oublier l’agenda</button>' : ''}</div>
     <p class="muted">Accès en lecture seule. Les événements des 15 prochains jours sont gardés sur l’appareil pour l’utilisation hors ligne ; la synchronisation se lance depuis un bouton (Google ouvre sa fenêtre de connexion).</p>
     <label>Types d’avion, un par ligne : TYPE = nom ; volets ; Vr ; montée initiale (Vx) ; montée normale (Vy) ; plané (Vbg)</label>
@@ -2302,7 +2337,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v37</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v38</p>`;
 }
 
 
@@ -2582,6 +2617,7 @@ document.addEventListener('change', e => {
     render();
   }
   if (t.dataset.gc) { S.brief.gcal.clientId = t.value.trim(); gTok = null; save(); toast('Enregistré'); }
+  if (t.dataset.gcrole != null) { (S.brief.gcal.map = S.brief.gcal.map || {})[t.dataset.gcrole] = t.value; save(); toast('Enregistré'); }
   if (t.dataset.gcal != null) { const id = t.dataset.gcal, c = S.brief.gcal.cals; if (t.checked) { if (!c.includes(id)) c.push(id); } else c.splice(c.indexOf(id), 1); save(); }
   if (t.dataset.bt) {
     const out = {};
