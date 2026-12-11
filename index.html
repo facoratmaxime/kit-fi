@@ -122,6 +122,13 @@ table.sum{width:100%;border-collapse:collapse;font-size:15px}table.sum td{paddin
 .seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:8px;font-weight:700;color:var(--ink);cursor:pointer}
 .seg input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .seg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:1px}
+/* Tools picker: one scrollable row of chips on phones, wrapped chips on wider screens */
+.toolseg{display:flex;gap:6px;margin:4px -16px 8px;padding:0 16px 2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.toolseg::-webkit-scrollbar{display:none}
+.toolseg label{flex:0 0 auto}.toolseg span{white-space:nowrap;padding:0 14px;border-radius:999px;font-size:15px}
+@media (min-width:700px){.toolseg{flex-wrap:wrap;margin:4px 0 8px;padding:0;overflow:visible}}
+/* Room for the sync cloud on the right of the clock bar */
+.clocks.has-sync{padding-right:40px}
 pre.out{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
 .cl{border-top:1px solid var(--line);padding-top:6px;margin-top:10px}
 .wx pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:6px 0 0;overflow-wrap:anywhere}
@@ -1607,7 +1614,7 @@ function viewTools() {
   const t = ui.tool;
   const TOOLS = [['heures', 'Heures'], ['light', 'Lumière rouge'], ['dl', 'Échéances'], ['reval', 'Prorogations'], ['wb', 'Centrage'], ['perf', 'Performances'], ['exam', 'Examen PPL']];
   const views = {heures: viewCalc, light: viewLight, dl: viewDeadlines, reval: viewReval, wb: viewWB, perf: viewPerf, exam: viewExam};
-  return `<div class="seg" style="grid-template-columns:repeat(4,1fr);margin:4px 0 6px" role="radiogroup" aria-label="Outil">
+  return `<div class="seg toolseg" role="radiogroup" aria-label="Outil">
       ${TOOLS.map(([v, l]) => `<label><input type="radio" name="tool" value="${v}"${t === v ? ' checked' : ''}><span>${l}${v === 'dl' && dlUrgent() ? ' •' : ''}</span></label>`).join('')}
     </div>
     ${(views[t] || viewCalc)()}`;
@@ -2433,8 +2440,9 @@ function viewPerf() {
 function syncChip() {
   const el = document.getElementById('syncChip');
   if (!el) return;
-  if (!S.brief.gcal.clientId) { el.hidden = true; return; }
-  el.hidden = false;
+  const bar = el.parentElement;
+  if (!S.brief.gcal.clientId) { el.hidden = true; bar.classList.remove('has-sync'); return; }
+  el.hidden = false; bar.classList.add('has-sync');
   const pending = (S.savedAt || 0) > (S.syncedAt || 0);
   const st = gcalState.busy ? ['#93a1ad', 'Synchronisation…'] : driveState.conflict ? ['#e53935', 'Choix nécessaire : touche pour synchroniser'] : !tokValid() ? ['#ffb26b', 'Connexion Google à renouveler : touche pour synchroniser']
     : pending ? ['#ffb26b', 'Modifications en attente'] : ['#5fd39a', 'Synchronisé ' + (S.driveAt ? ago(S.driveAt) : '')];
@@ -2606,7 +2614,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v42</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v43</p>`;
 }
 
 
@@ -2625,6 +2633,7 @@ function render() {
   updateToolsBadge();
   flightPreview();
   if (v === 'tools' && ui.tool === 'heures') calcRefresh();
+  if (v === 'tools') { const c = document.querySelector('.toolseg input:checked'); if (c) c.parentElement.scrollIntoView({block: 'nearest', inline: 'center'}); }
   if (v === 'briefings' && S.brief.gcal.clientId && navigator.onLine !== false) loadGsi().catch(() => {});
   const fs = ui.fcSite;
   if (v === 'previsions' && ui.fcMode === 'ifr' && window.FIT_FORECAST && FIT_FORECAST.ifrOutlook && !ifrState.busy[fs] && !ifrState.error[fs]
