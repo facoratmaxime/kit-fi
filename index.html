@@ -22,7 +22,7 @@ html{overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;max-width:100vw;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 h1,h2,h3{line-height:1.1;margin:0}h2{font-size:22px}h3{font-size:17px}
 main{max-width:760px;margin:0 auto;padding:12px 16px 24px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+.card{background:var(--card);border:0;border-radius:16px;padding:16px;margin:14px 0;box-shadow:0 1px 2px light-dark(rgba(16,24,31,.05),rgba(0,0,0,.25))}
 .muted{color:var(--mute);font-size:14px}.right{text-align:right}.nowrap{white-space:nowrap}
 label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
@@ -74,28 +74,30 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 nav.tabs{position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));overflow:hidden;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding:5px;background:color-mix(in srgb,var(--card) 86%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1px solid var(--line);border-radius:30px;box-shadow:0 10px 30px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08);z-index:5}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:52px;min-width:0;padding:0;border-radius:25px;color:var(--mute);text-decoration:none;font-size:10.5px;letter-spacing:-.02em;line-height:1.2;font-weight:600}
 nav.tabs a span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{position:relative}nav.tabs a.badge::after{content:'';position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#e53935}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,transparent)}nav.tabs a{transition:background .2s,color .2s}
+nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{position:relative}nav.tabs a.badge::after{content:'';position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#e53935}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,transparent)}nav.tabs a{transition:background .2s,color .2s}nav.tabs{transition:transform .28s cubic-bezier(.2,.7,.2,1)}body.nav-hide nav.tabs{transform:translateY(calc(100% + 24px + env(safe-area-inset-bottom)))}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 </style>
 <style>
-.clocks{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--ink);color:var(--bg);padding:max(6px,env(safe-area-inset-top)) 8px 6px;text-align:center}
-.clocks{position:sticky}.clocks div{min-width:0}
-#syncChip{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:36px;min-width:36px;padding:4px 6px;border:0;background:transparent;color:inherit;font-size:16px;line-height:1}
-#syncChip .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:2px;vertical-align:middle}.clocks small{display:block;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.clocks b{font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
-.nights{position:sticky;top:var(--clk-h,52px);z-index:3;background:var(--card);border-bottom:1px solid var(--line);padding:6px 12px}
-.night{display:grid;grid-template-columns:20px 44px minmax(0,1fr) auto;gap:6px;align-items:center;font-size:14px;line-height:1.3;max-width:760px;margin:0 auto}
-.night svg{width:18px;height:18px}.night b{font-variant-numeric:tabular-nums}.night .when{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
-.night .txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.night.dark .txt{color:var(--acc);font-weight:700}
+.clocks{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:center;gap:14px;background:var(--ink);color:var(--bg);padding:max(7px,env(safe-area-inset-top)) 10px 7px;font-size:13px;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.clocks .ck{display:flex;align-items:center;gap:5px;min-width:0;height:22px;margin:0;-webkit-appearance:none;appearance:none;background:none;border:0;padding:0;color:inherit;font:inherit;line-height:1;cursor:pointer;min-height:0}.clocks .ck>*{line-height:1}
+.clocks .ck small{font-size:11px;opacity:.6;letter-spacing:.04em}
+.clocks .ck b{font-size:15px;font-weight:600;letter-spacing:.02em}
+.clocks .nt{display:inline-flex;align-items:center;gap:2px;opacity:.7;font-size:12px}.clocks .nt svg{width:12px;height:12px}
+.clocks .nt.dark{color:var(--acc);opacity:1;font-weight:700}
+#syncChip{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:32px;min-width:32px;padding:4px 6px;border:0;background:transparent;color:inherit;font-size:15px;line-height:1}
+#syncChip .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:2px;vertical-align:middle}
+@media (max-width:380px){.clocks{gap:9px;justify-content:flex-start}.clocks .ck small{font-size:10px}}
+details.info{margin-top:8px}details.info>summary{list-style:none;display:inline-flex;align-items:center;gap:5px;min-height:28px;font-size:13px;color:var(--mute);cursor:pointer;user-select:none}
+details.info>summary::-webkit-details-marker{display:none}details.info>summary svg{width:15px;height:15px}details.info[open]>summary{color:var(--ink)}
+.info-b{font-size:13px;line-height:1.45;color:var(--mute)}.info-b p{margin:4px 0}.info-b ul{margin:4px 0;padding-left:18px}
 </style>
 <div class="clocks" aria-label="Clocks">
-  <div><small>UTC</small><b id="clkUtc">--:--</b></div>
-  <div><small id="clkCnyL">Canary</small><b id="clkCny">--:--</b></div>
-  <div><small id="clkParL">Paris</small><b id="clkPar">--:--</b></div>
+  <span class="ck"><small>UTC</small><b id="clkUtc">--:--</b></span>
+  <button class="ck" data-act="nightInfo" data-i="0" id="ckPar"><small>PAR</small><b id="clkPar">--:--</b><span class="nt" id="ntPar"></span></button>
+  <button class="ck" data-act="nightInfo" data-i="1" id="ckCny"><small>CNY</small><b id="clkCny">--:--</b><span class="nt" id="ntCny"></span></button>
   <button id="syncChip" data-act="syncNow" hidden aria-label="Sync with Google"></button>
 </div>
-<div class="nights" id="nights" aria-label="Night (aviation)"></div>
 <main id="app"><p class="muted">Loading…</p></main>
 <nav class="tabs" id="tabs">
   <a href="#vols" data-v="vols" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-20-6 4 6-4 6z"/></svg><span>Flights</span></a>
@@ -118,11 +120,11 @@ nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{positi
   nav.tabs a{flex-direction:row;justify-content:flex-start;gap:12px;height:44px;padding:0 12px;border-radius:8px;font-size:15px;letter-spacing:0}
   nav.tabs a:hover{background:var(--bg);color:var(--ink)}
   nav.tabs a.navset{display:flex}
+  body.nav-hide nav.tabs{transform:none}
   nav.tabs a.on{background:color-mix(in srgb,var(--acc) 12%,transparent)}
   nav.tabs a.badge::after{top:12px;left:30px}
-  .clocks{grid-template-columns:repeat(3,minmax(0,200px));justify-content:center;gap:24px}
+  .clocks{gap:32px}
   .nights{padding:6px 32px}
-  .night{max-width:1056px;grid-template-columns:20px 44px max-content max-content;column-gap:10px;justify-content:start}
   main{max-width:1120px;padding:16px 32px 40px}
   .fcgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
   .fcgrid>.card{margin:12px 0 0}
@@ -168,6 +170,12 @@ table.sum{width:100%;border-collapse:collapse;font-size:15px}table.sum td{paddin
 .clocks.has-sync{padding-right:40px}
 pre.out{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
 .cl{border-top:1px solid var(--line);padding-top:6px;margin-top:10px}
+details.wx>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;min-height:28px}details.wx>summary::-webkit-details-marker{display:none}
+.wxs-id{display:flex;align-items:center;gap:7px;font-weight:800;font-size:16px;flex:none;width:62px}
+.wxs-v{flex:1;min-width:0;font-size:14px;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wxs-age{flex:none;font-size:12px;color:var(--mute)}
+.cdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}.cdot.VFR{background:#1f8a4c}.cdot.MVFR{background:#2463c9}.cdot.IFR{background:#c62828}.cdot.LIFR{background:#a1269c}
+details.wx[open]>summary .wxs-v{white-space:normal}
 .wx pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:6px 0 0;overflow-wrap:anywhere}
 .wx h4{margin:12px 0 0;font-size:13px;color:var(--mute);font-weight:600}
 .cat{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:6px;color:#fff;margin-left:6px}
@@ -363,6 +371,11 @@ function parseDur(s) {
   return isNaN(n) || n < 0 ? null : Math.round(n * 60);
 }
 
+// Folded explanation: a small ⓘ line that opens on tap. fr = regulatory text kept in French.
+const INFO_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+function info(html, fr) {
+  return `<details class="info"><summary>${INFO_I}<span>${fr ? 'Réglementation' : 'Details'}</span></summary><div class="info-b">${html}</div></details>`;
+}
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
@@ -616,7 +629,7 @@ function indyText(g, ym) {
         : `Vol bloc ${tr.name} : ${b.n} × ${eur(unitHt)} HT = ${eur(b.ht)} HT`);
     }
   } else lines.push(`Flight hours: ${dec(t.fh)} h × ${eur(c.rate)} = ${eur(t.flight)}`);
-  if (t.brief) lines.push(`Briefing/debriefing: ${dec(t.bh)} h × ${eur(c.rate)} × ${c.briefPct} % = ${eur(t.brief)}`);
+  if (t.brief) lines.push(`Briefing/debriefing: ${dec(t.bh)} h × ${eur(c.rate)} × ${c.briefPct}% = ${eur(t.brief)}`);
   lines.push(`Total HT : ${eur(t.ht)}`);
   lines.push(c.vat ? `VAT ${c.vat}%: ${eur(t.vat)} — Total incl. VAT: ${eur(t.ht + t.vat)}` : 'No VAT');
   lines.push('', 'Details:');
@@ -823,7 +836,7 @@ function viewBilling() {
               return `<tr><td>Block ${esc(tr.name)} · ${g.c.tierUnit === 'hour' ? dec(b.fh) + ' h' : b.n + ' flight' + (b.n !== 1 ? 's' : '')}</td><td class="right nowrap">${eur(b.ht)}</td></tr>`; }).join('')
           : `<tr><td>Flight hours · ${dec(g.t.fh)} h</td><td class="right nowrap">${eur(g.t.flight)}</td></tr>`}
         ${g.t.brief ? `<tr><td>Briefings · ${dec(g.t.bh)} h at ${g.c.briefPct}%</td><td class="right nowrap">${eur(g.t.brief)}</td></tr>` : ''}
-        <tr><td>${g.c.vat ? 'TVA ' + g.c.vat + ' %' : 'Sans TVA'}</td><td class="right nowrap">${eur(g.t.vat)}</td></tr>
+        <tr><td>${g.c.vat ? 'VAT ' + g.c.vat + '%' : 'No VAT'}</td><td class="right nowrap">${eur(g.t.vat)}</td></tr>
         <tr><td>Total TTC</td><td class="right nowrap">${eur(g.t.ht + g.t.vat)}</td></tr>
       </table>
       <div class="bar"><button class="pri" data-act="copyIndy" data-i="${i}">Copy for Indy</button><button data-act="csv" data-i="${i}">Export CSV</button></div>
@@ -1035,7 +1048,7 @@ const ceilingOf = cl => (cl || []).filter(x => ['BKN', 'OVC', 'VV'].includes(x.c
 // Returns the reasons why a set of conditions is below the user's VFR minima (empty = OK)
 function vfrIssues(c, min) {
   const r = [], wx = (c.wx || []).join(' ');
-  if (c.vis != null && c.vis < min.vis) r.push(`visi ${c.vis} m`);
+  if (c.vis != null && c.vis < min.vis) r.push(`vis ${c.vis} m`);
   const ceil = ceilingOf(c.clouds);
   if (ceil < min.ceil) r.push(`ceiling ${ceil} ft`);
   if (/TS/.test(wx)) r.push('thunderstorm');
@@ -1190,7 +1203,7 @@ function routeBlock(destId, now) {
   const v = r.p >= 80 ? ['v-ok', 'Favourable'] : r.p >= 50 ? ['v-mid', 'Uncertain'] : ['v-ko', 'Unfavourable'];
   const leg = r.local ? '' : r.etaGuess ? ' · flight time assumed 1 h (position unknown)' : ` · ${Math.round(r.dist)} NM, ${hm(r.eta)} at ${S.wx.speed} kt`;
   return `<h4>VFR ${esc(head)} · departure within 2 h</h4>
-    <div class="top" style="margin:4px 0 0"><span><span class="verdict ${v[0]}">${v[1]}</span> <span class="muted">${esc(r.src + leg)}</span></span><span class="pct">${r.p} %</span></div>
+    <div class="top" style="margin:4px 0 0"><span><span class="verdict ${v[0]}">${v[1]}</span> <span class="muted">${esc(r.src + leg)}</span></span><span class="pct">${r.p}%</span></div>
     <div class="tl" aria-hidden="true">${r.slots.map(x => `<i class="${x >= 0.8 ? 'g' : x >= 0.5 ? 'a' : 'r'}"></i>`).join('')}</div>
     <div class="tlx"><span>Departure ${localHm(now)}</span><span>${localHm(now + 3600000)}</span><span>${localHm(now + 7200000)}</span></div>
     ${r.factors.length ? `<ul class="fx">${r.factors.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '<p class="muted" style="margin:6px 0 0">Nothing below minima at departure or arrival.</p>'}`;
@@ -1214,7 +1227,7 @@ function viewVfr() {
       </div>
       <label for="m_speed">Cruise speed (kt)</label><input id="m_speed" inputmode="numeric" value="${S.wx.speed}" style="max-width:160px">
     </details>
-    <p class="muted" style="margin:10px 0 0">Indicative estimate from METARs and TAFs, without en-route weather. It replaces neither the official briefing nor the pilot in command’s decision.</p>
+    ${info('Indicative estimate from METARs and TAFs, without en-route weather. It replaces neither the official briefing nor the pilot in command’s decision.')}
   </div>`;
 }
 
@@ -1250,17 +1263,35 @@ function sortedStations() {
   return st.sort((a, b) => { const da = distFromMe(a), db = distFromMe(b); return (da == null) - (db == null) || (da || 0) - (db || 0); });
 }
 
+// One-line METAR digest: wind · visibility · weather · ceiling
+function wxSummary(id) {
+  const m = wxCache.metar[id], raw = m.raw || '', e = parseElems(raw.split(/\s+/)), w = metarOf(id) || {};
+  const cavok = /\bCAVOK\b/.test(raw);
+  const wind = w.spd == null ? '' : w.spd === 0 ? 'Calm' : `${w.dir == null ? 'VRB' : pad3(w.dir)}/${w.spd}${w.gust ? 'G' + w.gust : ''}`;
+  const vis = cavok ? 'CAVOK' : e.vis == null ? '' : e.vis >= 9999 ? '10km+' : e.vis >= 5000 ? Math.round(e.vis / 1000) + 'km' : e.vis + 'm';
+  // Lowest ceiling layer, or the first layer when there is no ceiling, in METAR style (BKN014)
+  const cl = (e.clouds || []).filter(x => x.h != null), ceil = ceilingOf(cl);
+  const lay = cl.find(x => x.h === ceil && ['BKN', 'OVC', 'VV'].includes(x.c)) || cl[0];
+  const cloud = cavok || !lay ? '' : lay.c + String(Math.round(lay.h / 100)).padStart(3, '0') + (lay.cb ? 'CB' : '');
+  const cb = !lay?.cb && (e.clouds || []).some(x => x.cb);
+  return [wind, vis, (e.wx || []).join(' '), cloud].filter(Boolean).map(esc).join(' · ') + (cb ? ' · <b class="warn">CB</b>' : '');
+}
+// Short age for compact rows: "now", "12 min", "2 h"
+function agoShort(t) { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h'; }
+
 function viewWeather() {
   const st = S.wx.stations, now = Date.now(), geoOn = S.wx.sortGeo && myPos;
   const cards = sortedStations().map(id => {
     const m = wxCache.metar[id], t = wxCache.taf[id], d = geoOn ? distFromMe(id) : null;
-    return `<div class="card wx">
-      <div class="top"><h3>${esc(id)}${m && m.cat ? `<span class="cat ${esc(m.cat)}">${esc(m.cat)}</span>` : ''}</h3><span class="muted nowrap">${d != null ? `<b>${Math.round(d)} NM</b> · ` : geoOn ? 'distance unknown · ' : ''}${m && m.obs ? esc(ago(Date.parse(m.obs))) : ''}</span></div>
-      ${m && m.name ? `<div class="muted">${esc(m.name)}</div>` : ''}
+    return `<details class="card wx" data-sec="wx-${esc(id)}"${secOpen('wx-' + id)}>
+      <summary><span class="wxs-id">${m && m.cat ? `<i class="cdot ${esc(m.cat)}" title="${esc(m.cat)}"></i>` : '<i class="cdot"></i>'}${esc(id)}</span>
+        <span class="wxs-v">${m ? wxSummary(id) : '<span class="muted">No METAR</span>'}</span>
+        <span class="wxs-age">${d != null ? `${Math.round(d)} NM · ` : ''}${m && m.obs ? agoShort(Date.parse(m.obs)) : ''}</span></summary>
+      ${m && m.name ? `<div class="muted" style="margin-top:6px">${esc(m.name)}${m.cat ? ` · <span class="cat ${esc(m.cat)}" style="margin-left:2px">${esc(m.cat)}</span>` : ''}${geoOn && d == null ? ' · distance unknown' : ''}</div>` : ''}
       ${wxCache.t && id !== S.wx.origin ? routeBlock(id, now) : ''}
       <h4>METAR</h4><pre>${m ? esc(m.raw) : 'No METAR available'}</pre>
       <h4>TAF</h4><pre>${t ? esc(fmtTaf(t)) : 'No TAF available'}</pre>
-    </div>`;
+    </details>`;
   }).join('');
   return `<div class="top"><h2>Weather</h2><button class="pri" data-act="wxRefresh"${wxState.loading ? ' disabled' : ''}>${wxState.loading ? 'Updating…' : 'Refresh'}</button></div>
     <form id="wxAdd" class="bar" style="margin-top:4px"><input id="wx_new" placeholder="ICAO code (e.g. LFPN)" maxlength="4" autocomplete="off" style="flex:1;text-transform:uppercase" aria-label="Add an aerodrome"><button type="submit">Add</button></form>
@@ -1350,7 +1381,7 @@ function viewCalc() {
       <div class="meta"><span class="muted">${i + 1}.</span><span id="cd${i}" style="flex:1"></span><button data-act="calcDel" data-i="${i}" aria-label="Delete line ${i + 1}">×</button></div>
     </div>`).join('')}
     <div class="bar"><button class="pri" data-act="calcAdd">+ Line</button><button class="danger" data-act="calcClear">Clear all</button></div>
-    <p class="muted" style="margin:10px 0 0">Quick entry: 0832 or 8:32; after 4 digits the cursor moves to the next field. Take-off and landing are optional: without them only block time is counted. A time earlier than the previous one counts as crossing midnight.</p>
+    ${info('Quick entry: 0832 or 8:32; after 4 digits the cursor moves to the next field. Take-off and landing are optional: without them only block time is counted. A time earlier than the previous one counts as crossing midnight.')}
   </div>
   <div class="card" id="cMeterOut"${x.meter ? '' : ' hidden'}>
     <div class="muted">Engine meter after flight</div>
@@ -1390,10 +1421,10 @@ function calcNext(el) {
 const FC_SITES = {
   astonfly: {client: 'Astonfly', title: 'Astonfly flight outlook', ad: 'LFPN', name: 'Toussus-le-Noble', lat: 48.7519, lon: 2.1061, tz: 'Europe/Paris',
     kinds: ['morning', 'afternoon', 'night'], notify: true, solo: true, rwys: [70, 250],
-    circuitVis: 1500, circuitRule: 'France, class G below 3,000 ft AMSL: flight visibility ≥ 1,500 m at IAS ≤ 140 kt'},
+    circuitVis: 1500, circuitRule: 'France, espace G sous 3 000 ft AMSL : visi en vol ≥ 1 500 m à Vi ≤ 140 kt'},
   canavia: {client: 'Canavia', title: 'Canavia flight outlook', ad: 'GCLB', name: 'Maspalomas – El Berriel', lat: 27.7825, lon: -15.5072, tz: 'Atlantic/Canary',
     kinds: ['morning', 'afternoon', 'night'],
-    circuitVis: 5000, circuitRule: 'Spain, class G below 3,000 ft AMSL: flight visibility ≥ 5 km (the reduction to 1,500 m is not open to training flights without approval)'}
+    circuitVis: 5000, circuitRule: 'Espagne, espace G sous 3 000 ft AMSL : visi en vol ≥ 5 km (la réduction à 1 500 m n’y est pas ouverte aux vols d’instruction sans autorisation)'}
 };
 // ---------- Weather API cache: one download serves every day, base and setting; the last copy is used offline ----------
 const API_CACHE = 'kitfi-api-v1', API_TTL = 3600e3;
@@ -1491,13 +1522,13 @@ function soloCard(r, cfg) {
   for (const h of so.hours) for (const k of Object.keys(h.issues)) (byReason[k] = byReason[k] || []).push(h.t);
   const done = SOLO_CHECKS.filter((_, i) => ui.soloChk.has(i)).length;
   return `<div class="card" style="border-color:var(--acc)">
-    <div class="top"><h3>Student solo <span class="muted" style="font-weight:400">${so.end > so.start ? `${hm(so.start)}–${hm(so.end)}` : 'no slot'}</span></h3><span class="pct">${p == null ? '—' : p + ' %'}</span></div>
+    <div class="top"><h3>Student solo <span class="muted" style="font-weight:400">${so.end > so.start ? `${hm(so.start)}–${hm(so.end)}` : 'no slot'}</span></h3><span class="pct">${p == null ? '—' : p + '%'}</span></div>
     <span class="verdict ${cls}">${p == null ? 'No data' : p >= 70 ? 'Solo possible' : p >= 40 ? 'Solo uncertain' : 'No solo'}</span>
     <span class="muted"> Land 1 h before sunset (${hm(so.sunset)})</span>
     ${so.hours.length ? `<div class="hrs" style="grid-template-columns:repeat(${so.hours.length},minmax(0,1fr))">${so.hours.map(h => `<div title="${h.p == null ? 'no data' : Math.round(h.p * 100) + '% of models within solo minima'}"><i class="${h.p == null ? 'n' : h.p >= 0.75 ? 'g' : h.p >= 0.5 ? 'a' : 'r'}"></i>${new Date(h.t).toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit'}).replace(/\D/g, '')}</div>`).join('')}</div>` : ''}
     <p style="margin:8px 0 0"><b>${so.best ? `Best solo slot: ${hm(so.best.a)}–${hm(so.best.b)}` : 'No slot where the models agree on solo minima'}</b></p>
     ${Object.keys(byReason).length ? `<ul class="fx">${Object.entries(byReason).map(([k, ts]) => `<li>${esc(k[0].toUpperCase() + k.slice(1))} : ${esc(hourRanges(ts, tz))}</li>`).join('')}</ul>` : ''}
-    <p class="muted" style="margin:8px 0 0">Astonfly OM C.1.5 minima: vis &gt; 5 km, ceiling &gt; ${dec(rule.circuit + 1000)} ft AGL (circuit ${dec(S.solo.tdp)} ft QNH + 1,000 ft), crosswind ≤ ${rule.xwind} kt on mean wind (gusts ignored), runways 07/25, no fog or CB.</p>
+    ${info(`Astonfly OM C.1.5 minima: vis &gt; 5 km, ceiling &gt; ${dec(rule.circuit + 1000)} ft AGL (circuit ${dec(S.solo.tdp)} ft QNH + 1,000 ft), crosswind ≤ ${rule.xwind} kt on mean wind (gusts ignored), runways 07/25, no fog or CB.`)}
     <details style="margin-top:8px"><summary class="muted" style="cursor:pointer;min-height:32px">Solo settings</summary>
       <div class="mins">
         <div><label for="so_tdp">TDP (ft QNH)</label><input id="so_tdp" data-so="tdp" inputmode="numeric" value="${S.solo.tdp}"></div>
@@ -1522,7 +1553,7 @@ function circuitCard(r, site) {
     const byReason = {};
     for (const h of pr.hours) for (const k of Object.keys(h.issues)) (byReason[k] = byReason[k] || []).push(h.t);
     return `<div style="margin-top:10px">
-      <div class="top"><b>${esc(pr.label)} <span class="muted" style="font-weight:400">${hm(pr.start)}–${hm(pr.end)}</span></b><span class="pct">${p == null ? '—' : p + ' %'}</span></div>
+      <div class="top"><b>${esc(pr.label)} <span class="muted" style="font-weight:400">${hm(pr.start)}–${hm(pr.end)}</span></b><span class="pct">${p == null ? '—' : p + '%'}</span></div>
       <span class="verdict ${cls}">${p == null ? 'No data' : p >= 70 ? 'Circuits possible' : p >= 40 ? 'Uncertain' : 'No circuits'}</span>
       ${pr.hours.length ? `<div class="hrs" style="grid-template-columns:repeat(${pr.hours.length},minmax(0,1fr))">${pr.hours.map(h => `<div title="${h.p == null ? 'no data' : Math.round(h.p * 100) + '% of models within minima'}"><i class="${h.p == null ? 'n' : h.p >= 0.75 ? 'g' : h.p >= 0.5 ? 'a' : 'r'}"></i>${new Date(h.t).toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit'}).replace(/\D/g, '')}</div>`).join('')}</div>` : ''}
       ${pr.best ? `<p style="margin:6px 0 0">Best slot: <b>${hm(pr.best.a)}–${hm(pr.best.b)}</b></p>` : ''}
@@ -1532,7 +1563,7 @@ function circuitCard(r, site) {
   return `<div class="card">
     <h3>Circuits <span class="muted" style="font-weight:400">Circuit ${dec(c.alt)} ft QNH · ${dec(rule.circuit)} ft AGL</span></h3>
     ${rows}
-    <p class="muted" style="margin:10px 0 0">Day: clear of cloud and in sight of the surface, cloud base above ${dec(rule.circuit)} ft AGL; ${esc(cfg.circuitRule)}. Night (SERA.5005 c): ceiling ≥ 1,500 ft, vis ≥ 5 km. Regulatory minima only: wind and club minima not considered.</p>
+    ${info(`Jour : hors des nuages et en vue de la surface, base des nuages au-dessus de ${dec(rule.circuit)} ft sol ; ${esc(cfg.circuitRule)}. Nuit (SERA.5005 c) : plafond ≥ 1 500 ft, visi ≥ 5 km. Minima réglementaires seuls : vent et minima club non pris en compte.`, true)}
     <details style="margin-top:8px"><summary class="muted" style="cursor:pointer;min-height:32px">Circuit settings</summary>
       <div class="mins">
         <div><label for="tp_alt">Circuit altitude (ft QNH)</label><input id="tp_alt" data-tp="alt" data-site="${site}" inputmode="numeric" value="${c.alt}"></div>
@@ -1549,7 +1580,7 @@ function periodCard(pr, tz) {
   for (const h of pr.hours) for (const k of Object.keys(h.issues)) (byReason[k] = byReason[k] || []).push(h.t);
   const hm = t => FIT_FORECAST.localHm(t, tz);
   return `<div class="card">
-    <div class="top"><h3>${esc(pr.label)} <span class="muted" style="font-weight:400">${hm(pr.start)}–${hm(pr.end)}</span></h3><span class="pct">${p == null ? '—' : p + ' %'}</span></div>
+    <div class="top"><h3>${esc(pr.label)} <span class="muted" style="font-weight:400">${hm(pr.start)}–${hm(pr.end)}</span></h3><span class="pct">${p == null ? '—' : p + '%'}</span></div>
     <span class="verdict ${cls}">${v}</span>${pr.night ? ` <span class="muted">SERA night minima: vis ≥ ${dec(pr.min.vis)} m, ceiling ≥ ${dec(pr.min.ceil)} ft</span>` : ''}
     <div class="hrs" style="grid-template-columns:repeat(${Math.max(1, pr.hours.length)},minmax(0,1fr))">${pr.hours.map(h => `<div title="${h.p == null ? 'no data' : Math.round(h.p * 100) + '% of models in VFR'}"><i class="${h.p == null ? 'n' : h.p >= 0.75 ? 'g' : h.p >= 0.5 ? 'a' : 'r'}"></i>${new Date(h.t).toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit'}).replace(/\D/g, '')}</div>`).join('')}</div>
     <p style="margin:8px 0 0"><b>${pr.best ? `Best slot: ${hm(pr.best.a)}–${hm(pr.best.b)}` : 'No slot where the models agree on VFR'}</b></p>
@@ -1578,8 +1609,7 @@ function viewForecast(site) {
   return head + `<p class="muted" style="margin:8px 0 0"><b>${esc(cfg.ad)} ${esc(cfg.name)}</b> · ${esc(dayLabel(fcDate(site)))} · ${tzName}</p>
   ${ol.error[site] ? `<p class="warn">${esc(ol.error[site])}</p>` : ''}
   ${c ? `<div class="fcgrid">${(cfg.solo ? soloCard(c.r, cfg) : '') + circuitCard(c.r, site) + c.r.periods.map(pr => periodCard(pr, cfg.tz)).join('')}</div>` : `<div class="card muted">${busy ? 'Computing…' : 'No forecast for this day yet.'}</div>`}
-  <p class="muted">Morning: start of civil twilight to 13:00 · afternoon: 13:00 to end of civil twilight · night: end of evening civil twilight to start of morning civil twilight (SERA definition). Green: at least 75% of models in VFR${c ? ` · models used: ${c.r.models.length}/4 · data ${esc(ago(c.t))}${Date.now() - c.t > 3 * 3600e3 ? ' (last offline copy)' : ''}` : ''}.</p>
-  <p class="muted">Day: minima from the Weather tab (vis ≥ ${dec(S.wx.min.vis)} m, ceiling ≥ ${dec(S.wx.min.ceil)} ft, wind ≤ ${dec(S.wx.min.gust)} kt). Météo-France, ICON, ECMWF and GFS forecasts via Open-Meteo; ceiling estimated from low cloud cover and the temperature / dew point spread. Indicative: confirm with the TAF and the official briefing.</p>
+  ${info(`<p>Morning: start of civil twilight to 13:00 · afternoon: 13:00 to end of civil twilight · night: end of evening civil twilight to start of morning civil twilight (SERA definition). Green: at least 75% of models in VFR${c ? ` · models used: ${c.r.models.length}/4 · data ${esc(ago(c.t))}${Date.now() - c.t > 3 * 3600e3 ? ' (last offline copy)' : ''}` : ''}.</p><p>Day: minima from the Weather tab (vis ≥ ${dec(S.wx.min.vis)} m, ceiling ≥ ${dec(S.wx.min.ceil)} ft, wind ≤ ${dec(S.wx.min.gust)} kt). Météo-France, ICON, ECMWF and GFS forecasts via Open-Meteo; ceiling estimated from low cloud cover and the temperature / dew point spread. Indicative: confirm with the TAF and the official briefing.</p>`)}
   ${cfg.notify ? `<div class="card">
     <h3>Morning notification</h3>
     <p class="muted">Before 08:00, a GitHub job computes the next day’s forecast and sends you a notification through the ntfy app if at least one period is favourable (≥ 70%).</p>
@@ -1620,7 +1650,7 @@ function ifrPeriodCard(pr, tz, I) {
   const txt = p == null ? 'No data' : p >= 70 ? 'IFR possible' : p >= 40 ? 'IFR uncertain' : 'IFR not plannable';
   const altAd = pr.alt && I.ads.find(a => a.id === pr.alt.id);
   return `<div class="card">
-    <div class="top"><h3>${esc(pr.label)} <span class="muted" style="font-weight:400">arrival ${hm(pr.start)}–${hm(pr.end)}</span></h3><span class="pct">${p == null ? '—' : p + ' %'}</span></div>
+    <div class="top"><h3>${esc(pr.label)} <span class="muted" style="font-weight:400">arrival ${hm(pr.start)}–${hm(pr.end)}</span></h3><span class="pct">${p == null ? '—' : p + '%'}</span></div>
     <span class="verdict ${cls}">${txt}</span>${pr.destApp ? ` <span class="muted">Likely approach: ${esc(pr.destApp)}</span>` : ''}
     <div class="hrs" style="grid-template-columns:repeat(${Math.max(1, pr.hours.length)},minmax(0,1fr))">${pr.hours.map(h => `<div title="${h.p == null ? 'no data' : `${h.app ? h.app + ' · ' : ''}${Math.round(h.p * 100)}% of models: destination at minima and alternate found if needed${h.alt ? ` (${h.alt})` : ''}`}"><i class="${h.p == null ? 'n' : h.p >= 0.75 ? 'g' : h.p >= 0.5 ? 'a' : 'r'}"></i>${new Date(h.t).toLocaleTimeString('en-GB', {timeZone: tz, hour: '2-digit'}).replace(/\D/g, '')}</div>`).join('')}</div>
     <p style="margin:8px 0 0">${!pr.altNeeded ? '<b>No alternate required</b> <span class="muted">(ceiling ≥ DH/MDH + 1,000 ft and vis ≥ 5 km at destination, ETA ± 1 h)</span>'
@@ -1643,14 +1673,14 @@ function viewIfr(site) {
   <p class="muted" style="margin:6px 0 0">${esc(dayLabel(fcDate(site)))}${D ? ' · ' + esc(appSummary(D)) : ''}</p>
   ${ifrState.error[site] ? `<p class="warn">${esc(ifrState.error[site])}</p>` : ''}
   ${c ? `<div class="fcgrid">${c.r.periods.map(pr => ifrPeriodCard(pr, cfg.tz, I)).join('')}</div><p class="muted">Data ${esc(ago(c.t))}${Date.now() - c.t > 3 * 3600e3 ? ' (last offline copy)' : ''}.</p>` : `<div class="card muted">${busy ? 'Computing…' : ifrState.error[site] ? 'Fix the flagged data, then refresh.' : 'No forecast yet.'}</div>`}
-  <div class="card"><h3>Rules applied (Part-NCO)</h3>
+  <div class="card" style="padding-top:4px;padding-bottom:4px">${info(`<b>Règles appliquées (Part-NCO)</b>
     <ul class="fx" style="margin-top:4px">
-      <li>Destination: visibility ≥ approach minimum, and ceiling ≥ MDH for a type A approach (MDH ≥ 250 ft), at the arrival time.</li>
-      <li>NCO.OP.140: alternate required unless, from ETA − 1 h to ETA + 1 h, the destination has a ceiling ≥ DH/MDH + 1,000 ft and visibility ≥ 5 km.</li>
-      <li>NCO.OP.143, same window at the alternate: DH &lt; 250 ft → ceiling ≥ DH + 200 ft and vis ≥ 1,500 m; DH/MDH ≥ 250 ft → ceiling ≥ DH/MDH + 400 ft and vis ≥ 3 km; no instrument approach → ceiling ≥ 2,000 ft (or IFR minimum safe altitude) and vis ≥ 5 km.</li>
-      <li>Suggested alternate: the closest to the destination that meets these minima in most models. Thunderstorm = unusable.</li>
+      <li>Destination : visibilité ≥ minimum de l’approche, et plafond ≥ MDH pour une approche de type A (MDH ≥ 250 ft), à l’heure d’arrivée.</li>
+      <li>NCO.OP.140 : dégagement obligatoire, sauf si de ETA − 1 h à ETA + 1 h la destination a un plafond ≥ DH/MDH + 1 000 ft et une visibilité ≥ 5 km.</li>
+      <li>NCO.OP.143, sur la même fenêtre au dégagement : DH &lt; 250 ft → plafond ≥ DH + 200 ft et visi ≥ 1 500 m ; DH/MDH ≥ 250 ft → plafond ≥ DH/MDH + 400 ft et visi ≥ 3 km ; sans approche aux instruments → plafond ≥ 2 000 ft (ou altitude minimale de sécurité IFR) et visi ≥ 5 km.</li>
+      <li>Dégagement proposé : le plus proche de la destination qui respecte ces minima dans la majorité des modèles. Orage = non utilisable.</li>
     </ul>
-    <p class="muted" style="margin:6px 0 0">Ceiling estimated by the models (low cover and temperature / dew point spread): it is a trend. Decide on the official TAFs and METARs, with the TAF interpretation rules (AMC1 NCO.OP.160).</p></div>
+    <p class="muted" style="margin:6px 0 0">Plafond estimé par les modèles (couverture basse et écart température / point de rosée) : c’est une tendance. La décision se prend sur les TAF et METAR officiels, avec les règles d’interprétation des TAF (AMC1 NCO.OP.160).</p>`, true)}</div>
   <details class="card set" data-sec="ifr-ads-${site}"${secOpen('ifr-ads-' + site)}>
     <summary><div><h3>Aerodromes and minima</h3><span class="muted">${I.ads.length} aerodromes · ${I.ads.filter(a => !a.verified).length} to confirm</span></div></summary>
     ${I.ads.map((a, i) => `<div class="cl-item" data-ifr="${i}">
@@ -1670,7 +1700,7 @@ function viewIfr(site) {
 // ---------- Tools: flight time calculator and red night light ----------
 function viewTools() {
   const t = ui.tool;
-  const TOOLS = [['heures', 'Hours'], ['light', 'Red light'], ['dl', 'Expiries'], ['reval', 'Revalidation'], ['wb', 'W&B'], ['perf', 'Performance'], ['exam', 'PPL exam']];
+  const TOOLS = [['heures', 'Hours'], ['light', 'Red light'], ['dl', 'Expiries'], ['reval', 'Revalidation'], ['wb', 'W&B'], ['perf', 'Performance'], ['exam', 'Examen PPL']];
   const views = {heures: viewCalc, light: viewLight, dl: viewDeadlines, reval: viewReval, wb: viewWB, perf: viewPerf, exam: viewExam};
   return `<div class="seg toolseg" role="radiogroup" aria-label="Tool">
       ${TOOLS.map(([v, l]) => `<label><input type="radio" name="tool" value="${v}"${t === v ? ' checked' : ''}><span>${l}${v === 'dl' && dlUrgent() ? ' •' : ''}</span></label>`).join('')}
@@ -1758,7 +1788,7 @@ function viewDeadlines() {
   const list = [...S.deadlines].sort((a, b) => dlStatus(a).n - dlStatus(b).n);
   return `<div class="top"><h2>Expiries</h2><button data-act="dlIcs">Calendar (.ics)</button></div>
   <label class="btn" style="margin:0 0 10px;display:inline-flex;align-items:center;color:var(--ink)">Import expiries (.json)<input type="file" id="dlFile" accept="application/json,.json" hidden></label>
-  <p class="muted" style="margin-top:0">Red: expired or under 30 days · orange: under 90 days. A dot on the tab flags an expiry within 30 days.</p>
+  ${info('Red: expired or under 30 days · orange: under 90 days. A dot on the tab flags an expiry within 30 days.')}
   ${list.map(d => { const st = dlStatus(d); return `<div class="card" style="padding:10px 14px">
     <div class="top" style="margin:0"><input data-dl="${esc(d.id)}" data-k="name" value="${esc(d.name)}" aria-label="Title" style="font-weight:700;border:0;background:none;padding:6px 0;min-height:36px">
       <button data-act="dlDel" data-id="${esc(d.id)}" aria-label="Delete ${esc(d.name)}" style="color:var(--mute);padding:0 10px">×</button></div>
@@ -1910,7 +1940,7 @@ function wbResult(p, r, ok, noEmpty, toKg) {
     ${r.issues.length && !noEmpty ? `<ul class="fx">${r.issues.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${noEmpty ? '' : wbChart(p, r)}
     ${p.spin ? wbSpin(p, r) : ''}
-    <p class="muted" style="margin:6px 0 0">Mass (${p.mass}) on the vertical axis, arm (${p.arm}) on the horizontal axis. ● take-off · ○ landing. Aid only: the aircraft’s official weight and balance sheet prevails.</p>`;
+    ${info(`Mass (${p.mass}) on the vertical axis, arm (${p.arm}) on the horizontal axis. ● take-off · ○ landing. Aid only: the aircraft’s official weight and balance sheet prevails.`)}`;
 }
 
 function wbNewProfile() {
@@ -2105,7 +2135,7 @@ function viewStats() {
   <div class="card"><h3>Flight time by type</h3>${bars(Object.entries(byType).sort((a, b) => b[1] - a[1]).map(([l, v]) => ({l, v})), hhmm)}</div>
   <div class="card"><h3>Recency (last 90 days)</h3>
     <p style="margin:4px 0">${ld + ln} landings, ${ln} of them at night${ld + ln >= 3 ? '' : ' <span class="warn">(fewer than 3)</span>'}.</p>
-    <p class="muted" style="margin:0">Last flight: ${lastFlight ? `${esc(fmtDate(lastFlight.date))} on ${esc(lastFlight.reg)} (${esc(lastFlight.type)})` : '—'}. Carrying passengers requires 3 take-offs and landings within 90 days (FCL.060).</p>
+    <p class="muted" style="margin:0">Last flight: ${lastFlight ? `${esc(fmtDate(lastFlight.date))} on ${esc(lastFlight.reg)} (${esc(lastFlight.type)})` : '—'}.</p>${info('Pour transporter des passagers : 3 décollages et 3 atterrissages dans les 90 jours précédents, sur le même type ou la même classe (FCL.060).', true)}
   </div>`;
 }
 
@@ -2166,7 +2196,7 @@ const eventRegs = txt => [...String(txt).toUpperCase().matchAll(/\b(F-?[A-Z]{4}|
   .map(m => ({raw: m[1], reg: m[1].includes('-') ? m[1] : m[1].replace(/^(EC|F|D)/, '$1-')})).filter(x => x.raw.includes('-') || knownReg(x.reg)).map(x => x.reg);
 const isGround = ev => !eventRegs([ev.title, ev.desc].join(' ')).length && /ground|class|course|standardi|aula|theory|cours|th[eé]orie|meeting|r[eé]union|occ\b/i.test([ev.title, ev.loc].join(' '));
 const examCand = ev => { const m = /^\s*examen\s+ppl\s*[-–—:]\s*(.+?)\s*$/i.exec(ev.title || ''); return m ? m[1] : ''; };
-const evInfo = ev => (examCand(ev) ? (roleInfo(calRole(ev.cal)) ? {...roleInfo(calRole(ev.cal)), label: 'PPL exam', exam: true} : {label: 'PPL exam', kind: 'astonfly', base: '', tz: 'Europe/Paris', exam: true}) : roleInfo(calRole(ev.cal)));
+const evInfo = ev => (examCand(ev) ? (roleInfo(calRole(ev.cal)) ? {...roleInfo(calRole(ev.cal)), label: 'Examen PPL', exam: true} : {label: 'Examen PPL', kind: 'astonfly', base: '', tz: 'Europe/Paris', exam: true}) : roleInfo(calRole(ev.cal)));
 const evTime = (iso, tz) => new Date(iso).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: tz || undefined});
 
 // Guess the briefing fields from a calendar event (client, registration, aerodromes)
@@ -2334,7 +2364,7 @@ function viewBriefings() {
   </div>
   <div class="fcgrid">${briefText(b).map(([h, lines]) => `<div class="card brief"><h3>${esc(h)}</h3>${lines.map(l => `<p>${esc(l)}</p>`).join('')}</div>`).join('')}</div>
   <div class="bar"><button class="pri" data-act="briefCopy">Copy briefing</button></div>
-  <p class="muted">Weather: last METAR/TAF received in the Weather tab${met && met.obs ? ' (' + esc(ago(Date.parse(met.obs))) + ')' : ''}. Templates: Astonfly OM B.2.2.6.1 and B.2.2.6.2, Canavia manual 2.7 (FOR-OPV-033).</p>`;
+  ${info(`Weather: last METAR/TAF received in the Weather tab${met && met.obs ? ' (' + esc(ago(Date.parse(met.obs))) + ')' : ''}. Templates: Astonfly OM B.2.2.6.1 and B.2.2.6.2, Canavia manual 2.7 (FOR-OPV-033).`)}`;
   return html;
 }
 const localIso = s => { const d = new Date(s); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -2352,7 +2382,7 @@ function revRow(ok, label, have, need) {
 function revCard(title, exp, body, foot) {
   const d = exp ? daysTo(exp) : null;
   return `<div class="card"><div class="top" style="margin-top:0"><h3>${esc(title)}</h3><span class="muted">${exp ? `expires ${esc(fmtDate(exp))}${d != null ? ` · ${d >= 0 ? 'in ' + d + ' d' : 'expired'}` : ''}` : 'set the date in Expiries'}</span></div>
-    ${exp ? body : ''}${foot ? `<p class="muted" style="margin:8px 0 0">${foot}</p>` : ''}</div>`;
+    ${exp ? body : ''}${foot ? info(foot, true) : ''}</div>`;
 }
 function viewReval() {
   if (!(S.mfb || []).length) return `<div class="top"><h2>Revalidation</h2></div><div class="card muted">Import your MyFlightBook CSV export in the Logbook tab to work out revalidations.</div>`;
@@ -2372,14 +2402,14 @@ function viewReval() {
       revRow(pic >= 360, 'of which as PIC', hh(pic), '06:00') +
       revRow(ldg >= 12, 'Take-offs and landings', String(ldg), '12') +
       revRow(dual >= 60, 'Training flight of at least 1 h with an FI or CRI (dual time)', hh(dual), '01:00'),
-      'FCL.740.A(b)(1)(ii). Take-offs are counted as landings. The training flight must be signed in the logbook by the instructor; also check the exemptions in the regulation.');
+      'FCL.740.A(b)(1)(ii). Les décollages sont comptés comme les atterrissages. Le vol d’entraînement doit être signé au carnet par l’instructeur ; vérifie aussi les cas d’exemption de la réglementation.');
   }
   // MEP and IR: proficiency check in the 3 months before expiry
   for (const [re, title] of [[/MEP\(land\)|Qualification MEP/i, 'MEP rating'], [/^IR\(A\)/i, 'IR(A)']]) {
     const exp = dlDate(re);
     if (exp) out += revCard(title + ': proficiency check', exp,
       `<p style="margin:4px 0">Check window without losing validity: <b>${esc(fmtDate(addMonths(exp, -3)))} to ${esc(fmtDate(exp))}</b>.</p>`,
-      'Revalidation by proficiency check with an examiner within the 3 months before expiry; MEP and IR can be combined.');
+      'Prorogation par contrôle de compétences avec un examinateur dans les 3 mois précédant l’échéance ; MEP et IR peuvent être combinés.');
   }
   // FI(A) and IRI: 2 of 3 (FCL.940.FI), validity 36 months
   const fi = dlDate(/^FI\(A\)/i);
@@ -2395,7 +2425,7 @@ function viewReval() {
       revRow(c2, 'Refresher seminar during validity', R.fiSeminar ? fmtDate(R.fiSeminar) : '—') +
       revRow(c3 || (!R.fiAoc && l12 > now ? 'wait' : false), `Assessment of competence in the 12 months before expiry (${l12 > now ? 'from ' + fmtDate(l12) : 'since ' + fmtDate(l12)})`, R.fiAoc ? fmtDate(R.fiAoc) : '—') +
       `<div class="row" style="margin-top:6px"><div><label>Seminar date</label><input type="date" data-rv="fiSeminar" value="${esc(R.fiSeminar)}"></div><div><label>Assessment of competence date</label><input type="date" data-rv="fiAoc" value="${esc(R.fiAoc)}"></div></div>`,
-      'FCL.940.FI: 2 of the 3 requirements; an assessment of competence at least every other revalidation. IR instruction = "Instructor Time: Instrument" (re-import MyFlightBook if it shows 0) + simulator instruction.');
+      'FCL.940.FI : 2 des 3 conditions ; une évaluation de compétences au moins une prorogation sur deux. Instruction IR = temps « Instructor Time: Instrument » (réimporte MyFlightBook s’il affiche 0) + instruction sur simulateur.');
   }
   // CRI(A) ME: 2 of 3, 10 h as CRI
   const cri = dlDate(/CRI/i);
@@ -2409,19 +2439,19 @@ function viewReval() {
       revRow(c2, 'CRI refresher at an ATO during validity', R.criRefresher ? fmtDate(R.criRefresher) : '—') +
       revRow(c3, 'CRI assessment of competence during validity', R.criAoc ? fmtDate(R.criAoc) : '—') +
       `<div class="row" style="margin-top:6px"><div><label>Refresher date</label><input type="date" data-rv="criRefresher" value="${esc(R.criRefresher)}"></div><div><label>Assessment date</label><input type="date" data-rv="criAoc" value="${esc(R.criAoc)}"></div></div>`,
-      'FCL.940.CRI: 2 of the 3 requirements during validity; an assessment of competence at least every other revalidation. CRI instruction estimated from instructor time on multi-engine aircraft.');
+      'FCL.940.CRI : 2 des 3 conditions pendant la validité ; une évaluation de compétences au moins une prorogation sur deux. Instruction CRI estimée par le temps instructeur sur avions multimoteurs.');
   }
-  return out + '<p class="muted">Tracking aid: always confirm with the Part-FCL text and your authority before getting a revalidation signed.</p>';
+  return out + '<p class="muted">Aide au suivi : confirme toujours avec le texte de Part-FCL et ton autorité avant de faire signer une prorogation.</p>';
 }
 
 // ---------- Examiner: PPL(A) skill test (AMC1 FCL.235) ----------
 const PPL_TEST = [
-  ['1', 'Pre-flight operations and departure', [['a', 'Pre-flight documentation, NOTAM and weather briefing'], ['b', 'Mass and balance and performance calculation'], ['c', 'Aeroplane inspection and servicing'], ['d', 'Engine starting and after-starting procedures'], ['e', 'Taxiing and aerodrome procedures, pre-take-off procedures'], ['f', 'Take-off and after take-off checks'], ['g', 'Aerodrome departure procedures'], ['h', 'ATC compliance and R/T procedures']]],
-  ['2', 'General airwork', [['a', 'ATC compliance and R/T procedures'], ['b', 'Straight and level flight, with speed changes'], ['c', 'Climbing: best rate of climb, climbing turns, levelling off'], ['d', 'Medium (30° bank) turns'], ['e', 'Steep (45° bank) turns, incl. recognition and recovery from a spiral dive'], ['f', 'Flight at critically low airspeed with and without flaps'], ['g', 'Stalling: clean stall and recovery with power; approach to stall in descending turn (20° bank, approach configuration); approach to stall in landing configuration'], ['h', 'Descending: with and without power, steep gliding turns, levelling off']]],
+  ['1', 'Préparation du vol et départ', [['a', 'Pre-flight documentation, NOTAM and weather briefing'], ['b', 'Mass and balance and performance calculation'], ['c', 'Aeroplane inspection and servicing'], ['d', 'Engine starting and after-starting procedures'], ['e', 'Taxiing and aerodrome procedures, pre-take-off procedures'], ['f', 'Take-off and after take-off checks'], ['g', 'Aerodrome departure procedures'], ['h', 'ATC compliance and R/T procedures']]],
+  ['2', 'Maniabilité générale', [['a', 'ATC compliance and R/T procedures'], ['b', 'Straight and level flight, with speed changes'], ['c', 'Climbing: best rate of climb, climbing turns, levelling off'], ['d', 'Medium (30° bank) turns'], ['e', 'Steep (45° bank) turns, incl. recognition and recovery from a spiral dive'], ['f', 'Flight at critically low airspeed with and without flaps'], ['g', 'Stalling: clean stall and recovery with power; approach to stall in descending turn (20° bank, approach configuration); approach to stall in landing configuration'], ['h', 'Descending: with and without power, steep gliding turns, levelling off']]],
   ['3', 'Navigation', [['a', 'Flight plan, dead reckoning and map reading'], ['b', 'Maintenance of altitude, heading and speed'], ['c', 'Orientation, timing and revision of ETAs, log keeping'], ['d', 'Diversion to alternate aerodrome (planning and implementation)'], ['e', 'Use of radio navigation aids'], ['f', 'Basic instrument flying check (180° turn in simulated IMC)'], ['g', 'Flight management (checks, fuel systems and carburettor icing, etc.)'], ['h', 'ATC compliance and R/T procedures']]],
-  ['4', 'Approach and landing procedures', [['a', 'Aerodrome arrival procedures'], ['b', 'Precision landing (short field landing), crosswind if suitable conditions available', true], ['c', 'Flapless landing', true], ['d', 'Approach to landing with idle power (SE only)', true, 'se'], ['e', 'Touch and go'], ['f', 'Go-around from low height'], ['g', 'ATC compliance and R/T procedures'], ['h', 'Actions after flight']]],
-  ['5', 'Abnormal and emergency procedures', [['a', 'Simulated engine failure after take-off (SE only)', false, 'se'], ['b', 'Simulated forced landing (SE only)', true, 'se'], ['c', 'Simulated precautionary landing (SE only)', false, 'se'], ['d', 'Simulated emergencies'], ['e', 'Oral questions']]],
-  ['6', 'Simulated asymmetric flight (ME)', [['a', 'Simulated engine failure during take-off (at a safe altitude)'], ['b', 'Asymmetric approach and go-around'], ['c', 'Asymmetric approach and full stop landing'], ['d', 'Engine shutdown and restart'], ['e', 'ATC compliance, R/T procedures or airmanship'], ['f', 'As determined by the FE: class or type rating items (systems, autopilot, pressurisation, de-icing)'], ['g', 'Oral questions']], 'me']
+  ['4', 'Approche et atterrissage', [['a', 'Aerodrome arrival procedures'], ['b', 'Precision landing (short field landing), crosswind if suitable conditions available', true], ['c', 'Flapless landing', true], ['d', 'Approach to landing with idle power (SE only)', true, 'se'], ['e', 'Touch and go'], ['f', 'Go-around from low height'], ['g', 'ATC compliance and R/T procedures'], ['h', 'Actions after flight']]],
+  ['5', 'Procédures anormales et d’urgence', [['a', 'Simulated engine failure after take-off (SE only)', false, 'se'], ['b', 'Simulated forced landing (SE only)', true, 'se'], ['c', 'Simulated precautionary landing (SE only)', false, 'se'], ['d', 'Simulated emergencies'], ['e', 'Oral questions']]],
+  ['6', 'Vol asymétrique simulé (ME)', [['a', 'Simulated engine failure during take-off (at a safe altitude)'], ['b', 'Asymmetric approach and go-around'], ['c', 'Asymmetric approach and full stop landing'], ['d', 'Engine shutdown and restart'], ['e', 'ATC compliance, R/T procedures or airmanship'], ['f', 'As determined by the FE: class or type rating items (systems, autopilot, pressurisation, de-icing)'], ['g', 'Oral questions']], 'me']
 ];
 const examNew = () => ({cand: '', date: today(), reg: '', place: '', ev: '', me: false, st: {}, notes: ''});
 function examResult(E) {
@@ -2432,36 +2462,36 @@ function examResult(E) {
     return {n, title, ko, done: done && !ko.length ? 'ok' : ko.length ? 'ko' : 'open'};
   });
   const failed = res.filter(r => r.done === 'ko'), open = res.filter(r => r.done === 'open');
-  const verdict = failed.length > 1 ? 'Fail: full test to retake'
-    : open.length ? (failed.length ? `In progress · section ${failed[0].n} failed` : 'In progress')
-    : failed.length ? `Partial pass: section ${failed[0].n} to retake` : 'Pass';
+  const verdict = failed.length > 1 ? 'Échec : test complet à repasser'
+    : open.length ? (failed.length ? `En cours · section ${failed[0].n} échouée` : 'En cours')
+    : failed.length ? `Échec partiel : section ${failed[0].n} à repasser` : 'Réussi';
   return {res, failed, open, verdict};
 }
 function viewExam() {
   const E = S.exam || (S.exam = examNew()), R = examResult(E);
-  return `<div class="top"><h2>PPL(A) skill test</h2><button data-act="examNew">New test</button></div>
+  return `<div class="top"><h2>Examen PPL(A)</h2><button data-act="examNew">Nouveau test</button></div>
   <div class="card"><div class="row">
-    <div><label>Candidate</label><input data-ex="cand" value="${esc(E.cand)}"></div>
+    <div><label>Candidat</label><input data-ex="cand" value="${esc(E.cand)}"></div>
     <div><label>Date</label><input type="date" data-ex="date" value="${esc(E.date)}"></div>
-    <div><label>Aircraft</label><input data-ex="reg" value="${esc(E.reg)}" style="text-transform:uppercase"></div>
-    <div><label>Location</label><input data-ex="place" value="${esc(E.place || '')}"></div>
-    <div><label>Class</label><select data-ex="me"><option value="">Single-engine</option><option value="1"${E.me ? ' selected' : ''}>Multi-engine</option></select></div>
+    <div><label>Avion</label><input data-ex="reg" value="${esc(E.reg)}" style="text-transform:uppercase"></div>
+    <div><label>Lieu</label><input data-ex="place" value="${esc(E.place || '')}"></div>
+    <div><label>Classe</label><select data-ex="me"><option value="">Monomoteur</option><option value="1"${E.me ? ' selected' : ''}>Multimoteur</option></select></div>
   </div></div>
-  <div class="card"><div class="top" style="margin-top:0"><h3>${esc(R.verdict)}</h3><span class="muted">${R.res.filter(r => r.done === 'ok').length}/${R.res.length} sections passed</span></div>
-    <div class="bar" style="margin-top:4px"><button class="pri" data-act="examCopy">Copy summary</button></div></div>
+  <div class="card"><div class="top" style="margin-top:0"><h3>${esc(R.verdict)}</h3><span class="muted">${R.res.filter(r => r.done === 'ok').length}/${R.res.length} sections réussies</span></div>
+    <div class="bar" style="margin-top:4px"><button class="pri" data-act="examCopy">Copier le résumé</button></div></div>
   ${PPL_TEST.filter(s => s[3] !== 'me' || E.me).map(([n, title, items]) => `<div class="card"><h3>Section ${n} · ${esc(title)}</h3>
     ${items.filter(it => it[3] !== 'se' || !E.me).map(([l, txt, comb]) => { const k = n + l, v = E.st[k] || '';
-      return `<div class="ex"><span class="muted">${n}.${l}${comb ? '*' : ''}</span><span>${esc(txt)}</span><span class="exb">${[['ok', '✓'], ['ko', '✗']].map(([s, t]) => `<button class="${v === s ? 'on ' + s : ''}" data-act="examSet" data-id="${k}:${s}" aria-label="${s === 'ok' ? 'Pass' : 'Fail'} ${n}.${l}">${t}</button>`).join('')}</span></div>`; }).join('')}
+      return `<div class="ex"><span class="muted">${n}.${l}${comb ? '*' : ''}</span><span>${esc(txt)}</span><span class="exb">${[['ok', '✓'], ['ko', '✗']].map(([s, t]) => `<button class="${v === s ? 'on ' + s : ''}" data-act="examSet" data-id="${k}:${s}" aria-label="${s === 'ok' ? 'Réussi' : 'Échoué'} ${n}.${l}">${t}</button>`).join('')}</span></div>`; }).join('')}
   </div>`).join('')}
   <div class="card"><h3>Notes</h3><textarea data-ex="notes" rows="4">${esc(E.notes)}</textarea></div>
-  <div class="card"><h3>Tolerances (guidance)</h3><p style="margin:4px 0">Height ±150 ft (±200 ft with simulated engine failure, ME) · heading and tracking ±10° (±15° with simulated engine failure, ME) · speed at take-off and on approach +15/−5 kt, other phases ±15 kt.</p>
-    <p class="muted" style="margin:0">The examiner allows for turbulence and the aircraft’s handling qualities. A failed item fails its section; more than one failed section = full test to retake; only one = retake that section. Items * may be combined at the examiner’s discretion; section 5 may be combined with sections 1 to 4. Check time limits and the number of attempts in AMC1 FCL.235 and your authority’s form.</p></div>`;
+  <div class="card"><h3>Tolérances (indicatives)</h3><p style="margin:4px 0">Hauteur ±150 ft (±200 ft en panne moteur simulée, ME) · cap et suivi ±10° (±15° en panne simulée, ME) · vitesse au décollage et en approche +15/−5 kt, autres phases ±15 kt.</p>
+    ${info('L’examinateur tient compte de la turbulence et des qualités de vol de l’avion. Un item échoué fait échouer sa section ; plus d’une section échouée = test complet à repasser ; une seule = cette section à repasser. Items * combinables à la discrétion de l’examinateur ; section 5 combinable avec les sections 1 à 4. Vérifie les délais et le nombre de tentatives dans AMC1 FCL.235 et le formulaire de ton autorité.', true)}</div>`;
 }
 function examText() {
   const E = S.exam, R = examResult(E);
-  const L = [`PPL(A) SKILL TEST — ${E.cand || '—'} — ${fmtDate(E.date)}${E.place ? ' — ' + E.place : ''} — ${E.reg || '—'} (${E.me ? 'ME' : 'SE'})`, `Result: ${R.verdict}`, ''];
-  for (const r of R.res) L.push(`Section ${r.n} (${r.title}): ${r.done === 'ok' ? 'passed' : r.done === 'ko' ? 'failed — ' + r.ko.map(x => r.n + '.' + x[0]).join(', ') : 'not finished'}`);
-  if (E.notes.trim()) L.push('', 'Notes:', E.notes.trim());
+  const L = [`EXAMEN PRATIQUE PPL(A) — ${E.cand || '—'} — ${fmtDate(E.date)}${E.place ? ' — ' + E.place : ''} — ${E.reg || '—'} (${E.me ? 'ME' : 'SE'})`, `Résultat : ${R.verdict}`, ''];
+  for (const r of R.res) L.push(`Section ${r.n} (${r.title}) : ${r.done === 'ok' ? 'réussie' : r.done === 'ko' ? 'échouée — ' + r.ko.map(x => r.n + '.' + x[0]).join(', ') : 'non terminée'}`);
+  if (E.notes.trim()) L.push('', 'Notes :', E.notes.trim());
   return L.join('\n');
 }
 
@@ -2505,7 +2535,7 @@ function viewPerf() {
     <div class="row"><div><label>POH take-off (m)</label><input data-pf="toPoh" inputmode="numeric" value="${esc(P.toPoh)}"></div><div><label>POH landing (m)</label><input data-pf="ldPoh" inputmode="numeric" value="${esc(P.ldPoh)}"></div></div>
     <p style="margin:8px 0 4px">Take-off required: ${verdict(okTo, r.to, P.toda)} <span class="muted">(× ${r.toF.toLocaleString('en-GB', {maximumFractionDigits: 2})})</span></p>
     <p style="margin:4px 0">Landing required: ${verdict(okLd, r.ld, P.lda)} <span class="muted">(× ${r.ldF.toLocaleString('en-GB', {maximumFractionDigits: 2})})</span></p>
-    <p class="muted" style="margin:8px 0 0">UK CAA Safety Sense 7c factors: dry grass ×1.20 / ×1.15, wet grass ×1.30 / ×1.35, wet paved ×1.15 on landing, 2% slope ×1.10, tailwind ×1.20 per 10% of take-off speed, then margins ×1.33 and ×1.43. Headwind is not credited. If the POH gives its own corrections, they prevail.</p></div>`;
+    ${info('Coefficients UK CAA Safety Sense 7c : herbe sèche ×1,20 / ×1,15, herbe mouillée ×1,30 / ×1,35, revêtue mouillée ×1,15 à l’atterrissage, pente 2 % ×1,10, vent arrière ×1,20 par tranche de 10 % de la vitesse de décollage, puis marges ×1,33 et ×1,43. Le vent de face n’est pas crédité. Si le manuel de vol donne ses propres corrections, elles priment.', true)}</div>`;
 }
 
 // Cloud icon in the clock bar: green = up to date, orange = changes waiting or Google sign-in needed, red = choice needed
@@ -2593,7 +2623,7 @@ function homeWxLine(site) {
   const now = Date.now(), per = o && o.r ? o.r.periods.filter(p => p.end > now) : [];
   return `<div class="hw"><div class="top" style="margin:0"><b>${esc(cfg.ad)} <span class="muted" style="font-weight:400">${esc(cfg.client)}</span></b>${m && m.cat ? `<span class="cat ${esc(m.cat)}">${esc(m.cat)}</span>` : ''}</div>
     <div class="mono">${m ? esc(m.raw) : '<span class="muted">No cached METAR</span>'}</div>
-    ${per.length ? `<div class="hp">${per.map(p => `<span class="verdict ${pctCls(p.p)}">${esc(p.label)} ${p.p == null ? '—' : p.p + ' %'}</span>`).join('')}${o.r.solo && o.r.solo.end > now ? `<span class="verdict ${pctCls(o.r.solo.p)}">Solo ${o.r.solo.p ?? '—'} %</span>` : ''}</div>` : o && o.busy ? '<div class="muted">Forecast in progress…</div>' : ''}
+    ${per.length ? `<div class="hp">${per.map(p => `<span class="verdict ${pctCls(p.p)}">${esc(p.label)} ${p.p == null ? '—' : p.p + '%'}</span>`).join('')}${o.r.solo && o.r.solo.end > now ? `<span class="verdict ${pctCls(o.r.solo.p)}">Solo ${o.r.solo.p ?? '—'}%</span>` : ''}</div>` : o && o.busy ? '<div class="muted">Forecast in progress…</div>' : ''}
   </div>`;
 }
 function viewHome() {
@@ -2745,7 +2775,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v55</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v56</p>`;
 }
 
 
@@ -2876,6 +2906,11 @@ const ACT = {
   },
   gcalSync() { gcalSync(); },
   syncNow() { gcalSync(); },
+  nightInfo(i) {
+    const x = NIGHT_SITES[i]; if (!x || !window.FIT_FORECAST) return;
+    const n = nightState(x);
+    toast(`${x.ad} · ${n.night ? `night ends at ${n.hm}, in ${n.left}` : `night at ${n.hm}, in ${n.left}`}`);
+  },
   gcalForget() { if (!confirm('Forget the synced calendar on this device?')) return; Object.assign(S.brief.gcal, {cals: [], list: [], events: [], t: 0, ok: false}); gTok = null; try { localStorage.removeItem('kitfi.gtok'); } catch (e) {} save(); render(); },
   briefEv(id) { const e = (S.brief.gcal.events || []).find(x => x.id === id); if (e) { ui.brief = newBrief(e); render(); } },
   briefNew() { ui.brief = newBrief(null); render(); },
@@ -2888,16 +2923,16 @@ const ACT = {
     const e = (S.brief.gcal.events || []).find(x => x.id === id); if (!e) return;
     const E = S.exam;
     if (!E || E.ev !== e.id) {
-      if (E && Object.keys(E.st || {}).length && !confirm(`A test is in progress (${E.cand || 'no name'}). Replace it with ${examCand(e)}'s test?`)) return;
+      if (E && Object.keys(E.st || {}).length && !confirm(`Un test est en cours (${E.cand || 'sans nom'}). Le remplacer par l’examen de ${examCand(e)} ?`)) return;
       const reg = eventRegs([e.title, e.desc, e.loc].join(' '))[0] || '';
       S.exam = {...examNew(), cand: examCand(e), date: localIso(e.start), place: e.loc || '', reg, ev: e.id, me: /AMEL/.test((S.mfb || []).slice().reverse().find(m => reg && normReg(m.reg) === normReg(reg))?.cls || '')};
       save();
     }
     ui.tool = 'exam'; location.hash = '#tools'; render();
   },
-  examNew() { if (S.exam && Object.keys(S.exam.st).length && !confirm('Clear the test in progress?')) return; S.exam = examNew(); save(); render(); },
+  examNew() { if (S.exam && Object.keys(S.exam.st).length && !confirm('Effacer le test en cours ?')) return; S.exam = examNew(); save(); render(); },
   examSet(v) { const [k, st] = v.split(':'); S.exam.st[k] = S.exam.st[k] === st ? '' : st; save(); render(); },
-  examCopy() { (navigator.clipboard ? navigator.clipboard.writeText(examText()) : Promise.reject()).then(() => toast('Summary copied')).catch(() => toast('Copy failed')); },
+  examCopy() { (navigator.clipboard ? navigator.clipboard.writeText(examText()) : Promise.reject()).then(() => toast('Résumé copié')).catch(() => toast('Copie impossible')); },
   homeBrief(id) { const e = (S.brief.gcal.events || []).find(x => x.id === id); if (e) { ui.brief = newBrief(e); ui.briefDay = localIso(e.start); location.hash = '#briefings'; } },
   homeTool(t) { ui.tool = t; location.hash = '#tools'; render(); },
   addClub() { S.clubs.push({id: uid(), name: 'Flying club', base: '', regs: [], rate: 15, km: 0}); save(); render(); },
@@ -2962,7 +2997,7 @@ document.addEventListener('input', e => {
     S.redLevel = +e.target.value; save();
     if (red.el) { red.el.style.background = redColor(S.redLevel); redShowControls(); }
     const v = $('#rlVal'), pv = $('#rlPrev');
-    if (v) v.textContent = S.redLevel + ' %';
+    if (v) v.textContent = S.redLevel + '%';
     if (pv) pv.style.background = redColor(S.redLevel);
     return;
   }
@@ -3135,7 +3170,17 @@ document.addEventListener('toggle', e => {
   if (d.dataset && d.dataset.sec) { if (d.open) ui.open.add(d.dataset.sec); else ui.open.delete(d.dataset.sec); }
 }, true);
 
-window.addEventListener('hashchange', () => { ui.viewDebrief = ui.editDebrief ? ui.viewDebrief : null; render(); });
+// Floating nav slides away while scrolling down and comes back on any scroll up
+{
+  let lastY = scrollY;
+  addEventListener('scroll', () => {
+    const y = scrollY, dy = y - lastY;
+    if (Math.abs(dy) < 8) return;
+    document.body.classList.toggle('nav-hide', dy > 0 && y > 80 && innerHeight + y < document.documentElement.scrollHeight - 40);
+    lastY = y;
+  }, {passive: true});
+}
+window.addEventListener('hashchange', () => { document.body.classList.remove('nav-hide'); ui.viewDebrief = ui.editDebrief ? ui.viewDebrief : null; render(); });
 render();
 
 // ---------- Clocks ----------
@@ -3150,8 +3195,8 @@ function tickClocks() {
     $('#clkUtc').textContent = tzTime('UTC');
     $('#clkCny').textContent = tzTime('Atlantic/Canary');
     $('#clkPar').textContent = tzTime('Europe/Paris');
-    $('#clkCnyL').textContent = `Canary (${tzOffset('Atlantic/Canary')})`;
-    $('#clkParL').textContent = `Paris (${tzOffset('Europe/Paris')})`;
+    $('#ckPar').title = `Paris (${tzOffset('Europe/Paris')})`;
+    $('#ckCny').title = `Canary Islands (${tzOffset('Atlantic/Canary')})`;
   } catch (e) {}
 }
 // Aeronautical night (SERA): from the end of evening civil twilight to the beginning of morning civil twilight.
@@ -3160,23 +3205,24 @@ const NIGHT_SITES = [{ad: 'LFPN', lat: 48.7519, lon: 2.1061, tz: 'Europe/Paris'}
 const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
 const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const inHm = min => `${Math.floor(min / 60)} h ${pad(min % 60)}`;
+// Next day/night change for each base, shown next to its local clock (LFPN ↔ Paris, GCLB ↔ Canary)
+function nightState(x, now = Date.now()) {
+  const F = window.FIT_FORECAST;
+  const d = F.localDate(now, x.tz), tw = F.civilTwilight(x.lat, x.lon, d);
+  const night = now < tw.dawn || now >= tw.dusk;
+  const at = now < tw.dawn ? tw.dawn : now < tw.dusk ? tw.dusk : F.civilTwilight(x.lat, x.lon, F.addDays(d, 1)).dawn;
+  return {night, at, left: inHm(Math.max(0, Math.floor((at - now) / 60000))), hm: F.localHm(at, x.tz)};
+}
 function tickNight() {
-  const F = window.FIT_FORECAST, box = $('#nights');
-  if (!box) return;
-  if (!F || !F.civilTwilight) { box.hidden = true; return; }
-  const now = Date.now();
-  box.innerHTML = NIGHT_SITES.map(x => {
-    const d = F.localDate(now, x.tz), tw = F.civilTwilight(x.lat, x.lon, d);
-    const night = now < tw.dawn || now >= tw.dusk;
-    const at = now < tw.dawn ? tw.dawn : now < tw.dusk ? tw.dusk : F.civilTwilight(x.lat, x.lon, F.addDays(d, 1)).dawn;
-    const left = inHm(Math.max(0, Math.floor((at - now) / 60000)));
-    return `<div class="night${night ? ' dark' : ''}">${night ? MOON : SUN}<b>${x.ad}</b>
-      <span class="txt">${night ? `Night · ends in ${left}` : `Night in ${left}`}</span>
-      <span class="when">at ${F.localHm(at, x.tz)}</span></div>`;
-  }).join('');
-  // Keep the night lines just under the clocks
-  const c = document.querySelector('.clocks');
-  if (c) document.documentElement.style.setProperty('--clk-h', c.offsetHeight + 'px');
+  const F = window.FIT_FORECAST;
+  if (!F || !F.civilTwilight) return;
+  ['ntPar', 'ntCny'].forEach((id, i) => {
+    const el = $('#' + id); if (!el) return;
+    const n = nightState(NIGHT_SITES[i]);
+    el.className = 'nt' + (n.night ? ' dark' : '');
+    el.innerHTML = (n.night ? SUN : MOON) + n.hm;
+    el.parentElement.setAttribute('aria-label', `${NIGHT_SITES[i].ad}: ${n.night ? 'night, ends' : 'night starts'} at ${n.hm} local, in ${n.left}`);
+  });
 }
 tickClocks(); tickNight();
 setInterval(() => { tickClocks(); tickNight(); syncChip(); }, 5000);
