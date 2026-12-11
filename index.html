@@ -65,7 +65,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::a
 <main id="app"><p class="muted">Chargement…</p></main>
 <nav class="tabs" id="tabs">
   <a href="#vols" data-v="vols" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-20-6 4 6-4 6z"/></svg><span>Vols</span></a>
-  <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Facturation</span></a>
+  <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Logbook</span></a>
   <a href="#debriefs" data-v="debriefs" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Débriefs</span></a>
   <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg><span>Météo</span></a>
   <a href="#previsions" data-v="previsions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18"/><path d="M4 15l14-6 2 2-12 6-4-2z"/><path d="M9 11l-3-4h2l5 3"/></svg><span>Prévisions</span></a>
@@ -98,6 +98,9 @@ nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::a
 .flight{display:grid;grid-template-columns:1fr auto;gap:2px 12px}
 .flight .amt{font-weight:700;text-align:right;white-space:nowrap}
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-right:4px}
+.pill.bill{background:color-mix(in srgb,var(--acc) 14%,transparent);border-color:color-mix(in srgb,var(--acc) 40%,transparent)}
+.lb{display:grid;grid-template-columns:5.6em minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-top:1px solid var(--line);align-items:start}
+.lb:first-of-type{border-top:0}.lbm .pill{margin-top:3px;white-space:nowrap}
 .month{margin:22px 0 4px;font-size:14px;font-weight:700;color:var(--mute)}
 table.sum{width:100%;border-collapse:collapse;font-size:15px}table.sum td{padding:6px 0;border-bottom:1px solid var(--line)}table.sum tr:last-child td{border:0;font-weight:700}
 .big{font-size:clamp(26px,7vw,38px);font-weight:800;line-height:1.05}
@@ -399,7 +402,7 @@ function amounts(f) {
 }
 
 // UI state that is not persisted
-const ui = {fcMode: (() => { try { return localStorage.getItem('kitfi.fcmode') || 'vfr'; } catch (e) { return 'vfr'; } })(), statPeriod: '12m', soloChk: new Set(), soloChkOpen: false, fcSite: (() => { try { return localStorage.getItem('kitfi.fcsite') || 'astonfly'; } catch (e) { return 'astonfly'; } })(), tool: 'heures', open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
+const ui = {lbView: 'month', fcMode: (() => { try { return localStorage.getItem('kitfi.fcmode') || 'vfr'; } catch (e) { return 'vfr'; } })(), statPeriod: '12m', soloChk: new Set(), soloChkOpen: false, fcSite: (() => { try { return localStorage.getItem('kitfi.fcsite') || 'astonfly'; } catch (e) { return 'astonfly'; } })(), tool: 'heures', open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
 
 // ---------- Views ----------
 function viewFlights() {
@@ -619,19 +622,55 @@ function monthTotals(ym) {
 }
 
 function viewYear(year) {
-  const rows = MONTHS.map((name, i) => { const ym = `${year}-${pad(i + 1)}`; return {ym, name, t: monthTotals(ym)}; });
+  const lbMin = ym => (S.mfb || []).filter(m => !m.sim && m.date.startsWith(ym)).reduce((a, m) => a + m.durMin, 0);
+  const rows = MONTHS.map((name, i) => { const ym = `${year}-${pad(i + 1)}`; return {ym, name, t: monthTotals(ym), lb: lbMin(ym)}; });
+  const lbY = rows.reduce((a, r) => a + r.lb, 0), hasLb = (S.mfb || []).length > 0;
   const y = rows.reduce((a, r) => ({n: a.n + r.t.n, min: a.min + r.t.min, ht: a.ht + r.t.ht, vat: a.vat + r.t.vat}), {n: 0, min: 0, ht: 0, vat: 0});
   return `<div class="card"><h3>Année ${esc(year)}</h3>
     <div class="scroll"><table class="sum yr">
-      <tr class="muted"><td>Mois</td><td class="right">Vols</td><td class="right">Heures</td><td class="right">HT</td></tr>
-      ${rows.filter(r => r.t.n).map(r => `<tr data-act="pickMonth" data-id="${r.ym}" style="cursor:pointer${r.ym === ui.month ? ';font-weight:700;color:var(--acc)' : ''}"><td>${esc(r.name)}</td><td class="right">${r.t.n}</td><td class="right nowrap">${hhmm(r.t.min)}</td><td class="right nowrap">${eur(r.t.ht)}</td></tr>`).join('')}
-      <tr><td>Total</td><td class="right">${y.n}</td><td class="right nowrap">${hhmm(y.min)}</td><td class="right nowrap">${eur(y.ht)}</td></tr>
+      <tr class="muted"><td>Mois</td>${hasLb ? '<td class="right">Logbook</td>' : ''}<td class="right">Vols fact.</td><td class="right">Heures fact.</td><td class="right">HT</td></tr>
+      ${rows.filter(r => r.t.n || r.lb).map(r => `<tr data-act="pickMonth" data-id="${r.ym}" style="cursor:pointer${r.ym === ui.month ? ';font-weight:700;color:var(--acc)' : ''}"><td>${esc(r.name)}</td>${hasLb ? `<td class="right nowrap">${hhmm(r.lb)}</td>` : ''}<td class="right">${r.t.n}</td><td class="right nowrap">${hhmm(r.t.min)}</td><td class="right nowrap">${eur(r.t.ht)}</td></tr>`).join('')}
+      <tr><td>Total</td>${hasLb ? `<td class="right nowrap">${hhmm(lbY)}</td>` : ''}<td class="right">${y.n}</td><td class="right nowrap">${hhmm(y.min)}</td><td class="right nowrap">${eur(y.ht)}</td></tr>
     </table></div>
     <p class="muted" style="margin:6px 0 0">TTC sur l’année : ${eur(y.ht + y.vat)}. Touche un mois pour l’afficher.</p></div>`;
 }
 
+// One MyFlightBook line with its billing mention
+function lbRow(m, bills) {
+  const tags = [];
+  if (bills) for (const f of bills) {
+    const c = client(f.clientId) || {name: '?'}, a = amounts(f);
+    tags.push(`<span class="pill bill">${esc(c.name)}${a.tier ? ' · bloc ' + esc(a.tier) : ''} · ${eur(a.ht + a.vat)}${c.vat ? ' TTC' : ''}</span>`);
+  } else if (m.fi || m.isim) tags.push('<span class="pill">Instruction non facturée</span>');
+  const note = bills && bills.find(f => f.mfbNote);
+  return `<div class="lb">
+    <div><b>${esc(fmtDate(m.date).slice(0, 5))}</b>${m.start ? `<br><span class="muted" style="font-size:12px">${esc(m.start)}${m.end ? '–' + esc(m.end) : ''}Z</span>` : ''}</div>
+    <div class="lbm"><b>${esc(m.reg)}</b> <span class="muted">${esc(m.model)}${m.route ? ' · ' + esc(m.route) : ''}</span>
+      <div>${m.sim ? '<span class="pill">Simu</span>' : ''}${m.night ? '<span class="pill">Nuit</span>' : ''}${m.ifr ? '<span class="pill">IFR</span>' : ''}${tags.join('')}</div>
+      ${note ? `<div class="muted" style="font-size:12px">${esc(note.mfbNote)}</div>` : ''}</div>
+    <div class="right nowrap"><b>${hhmm(m.durMin)}</b></div>
+  </div>`;
+}
+
+function viewLogbookMonth() {
+  const ym = ui.month, ix = billIndex();
+  const lines = (S.mfb || []).filter(m => m.date.startsWith(ym)).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
+  const ids = new Set((S.mfb || []).map(m => m.id));
+  const orphan = S.flights.filter(f => f.date.startsWith(ym) && !(f.mfb && ids.has(f.mfb)));
+  if (!(S.mfb || []).length) return '';
+  const air = lines.filter(m => !m.sim).reduce((a, m) => a + m.durMin, 0), fi = lines.reduce((a, m) => a + m.fi + m.isim, 0);
+  return `<div class="card"><div class="top" style="margin-top:0"><h3>Vols du mois</h3><span class="muted">${lines.length} ligne${lines.length > 1 ? 's' : ''} · ${hhmm(air)} de vol · ${hhmm(fi)} d’instruction</span></div>
+    ${lines.map(m => lbRow(m, ix[m.id])).join('') || '<p class="muted">Aucun vol dans MyFlightBook ce mois-ci.</p>'}
+    ${orphan.length ? `<p class="warn" style="margin:10px 0 4px">Facturés mais absents de MyFlightBook :</p>${orphan.map(f => `<div class="lb"><div><b>${esc(fmtDate(f.date).slice(0, 5))}</b><br><span class="muted" style="font-size:12px">${esc(offOf(f))}</span></div><div class="lbm"><b>${esc(f.reg || '-')}</b> <span class="muted">${esc(f.type || '')} · ${esc(f.student || '')}</span><div><span class="pill bill">${esc(clientName(f.clientId))}${f.tier ? ' · bloc ' + esc(f.tier) : ''}</span></div></div><div class="right nowrap"><b>${hhmm(f.durMin)}</b></div></div>`).join('')}` : ''}
+  </div>`;
+}
+
 function viewBilling() {
   if (ui.imp) return viewImport();
+  const lbSeg = `<div class="seg" style="grid-template-columns:repeat(2,1fr);margin:6px 0" role="radiogroup" aria-label="Vue">
+    ${[['month', 'Vols et facturation'], ['stats', 'Statistiques']].map(([v, l]) => `<label><input type="radio" name="lbview" value="${v}"${ui.lbView === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
+  const lbHead = `<div class="top"><h2>Logbook</h2><label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer CSV<input type="file" id="flFile" accept=".csv,text/csv" hidden></label></div>`;
+  if (ui.lbView === 'stats') return lbHead + lbSeg + viewStats();
   const groups = monthData(ui.month), mt = monthTotals(ui.month);
   const cards = groups.map((g, i) => `<div class="card">
       <div class="top"><h3>${esc(g.c.name)}</h3><span class="muted">${g.t.n} vol${g.t.n > 1 ? 's' : ''}</span></div>
@@ -649,14 +688,15 @@ function viewBilling() {
       </table>
       <div class="bar"><button class="pri" data-act="copyIndy" data-i="${i}">Copier pour Indy</button><button data-act="csv" data-i="${i}">Exporter CSV</button></div>
     </div>`).join('');
-  return `<div class="top"><h2>Facturation</h2><label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer Flightlogger<input type="file" id="flFile" accept=".csv,text/csv" hidden></label></div>
-    <label for="b_month">Mois</label><input id="b_month" type="month" value="${esc(ui.month)}">
+  return lbHead + lbSeg + `<label for="b_month">Mois</label><input id="b_month" type="month" value="${esc(ui.month)}">
     ${groups.length ? `<div class="card">
       <div class="muted">Total ${esc(monthLabel(ui.month))}</div>
-      <div class="sub" style="margin-top:4px"><div><span class="muted">Heures de vol</span><br><b style="font-size:26px">${hhmm(mt.min)}</b><br><span class="muted">${dec(mt.min / 60)} h · ${mt.n} vol${mt.n > 1 ? 's' : ''}</span></div>
+      <div class="sub" style="margin-top:4px"><div><span class="muted">Heures facturées</span><br><b style="font-size:26px">${hhmm(mt.min)}</b><br><span class="muted">${dec(mt.min / 60)} h · ${mt.n} vol${mt.n > 1 ? 's' : ''}</span></div>
         <div><span class="muted">Montant facturé</span><br><b style="font-size:26px">${eur(mt.ht)}</b><br><span class="muted">HT · ${eur(mt.ht + mt.vat)} TTC</span></div></div>
-    </div>${cards}` : '<div class="card muted">Aucun vol ce mois-ci.</div>'}
-    ${S.flights.length ? viewYear(ui.month.slice(0, 4)) : ''}`;
+    </div><div class="fcgrid">${cards}</div>` : '<div class="card muted">Aucun vol facturé ce mois-ci.</div>'}
+    ${viewLogbookMonth()}
+    ${(S.mfb || []).length ? '' : '<p class="muted">Importe l’export CSV de MyFlightBook pour voir tous tes vols du mois, avec la mention de facturation de chacun. L’export Flightlogger reste la source de la facturation.</p>'}
+    ${S.flights.length || (S.mfb || []).length ? viewYear(ui.month.slice(0, 4)) : ''}`;
 }
 
 function newDebrief(fromFlight) {
@@ -1445,9 +1485,9 @@ function viewIfr(site) {
 // ---------- Tools: flight time calculator and red night light ----------
 function viewTools() {
   const t = ui.tool;
-  const TOOLS = [['heures', 'Heures'], ['light', 'Lumière rouge'], ['dl', 'Échéances'], ['wb', 'Centrage'], ['stats', 'Logbook']];
-  const views = {heures: viewCalc, light: viewLight, dl: viewDeadlines, wb: viewWB, stats: viewStats};
-  return `<div class="seg" style="grid-template-columns:repeat(3,1fr);margin:4px 0 6px" role="radiogroup" aria-label="Outil">
+  const TOOLS = [['heures', 'Heures'], ['light', 'Lumière rouge'], ['dl', 'Échéances'], ['wb', 'Centrage']];
+  const views = {heures: viewCalc, light: viewLight, dl: viewDeadlines, wb: viewWB};
+  return `<div class="seg" style="grid-template-columns:repeat(4,1fr);margin:4px 0 6px" role="radiogroup" aria-label="Outil">
       ${TOOLS.map(([v, l]) => `<label><input type="radio" name="tool" value="${v}"${t === v ? ' checked' : ''}><span>${l}${v === 'dl' && dlUrgent() ? ' •' : ''}</span></label>`).join('')}
     </div>
     ${(views[t] || viewCalc)()}`;
@@ -1678,7 +1718,90 @@ function wbNewProfile() {
   return {id: uid(), reg: '', ...JSON.parse(JSON.stringify(t)), empty: {w: 0, arm: 0}, verified: false};
 }
 
-// ---------- Logbook statistics (every row of the Flightlogger export) ----------
+// ---------- MyFlightBook logbook (the reference log) and link with billed Flightlogger flights ----------
+const decMin = v => Math.round((parseFloat(String(v || '').replace(',', '.')) || 0) * 60);
+const hmOrDec = (hmv, decv) => hmToMin(hmv) || decMin(decv);
+const normReg = r => String(r || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const clockMin = v => { const m = /(\d{1,2}):(\d{2})/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : null; };
+// Off-block time of a billed flight (older imports only kept it in the import key "fl:date:HH:MM:reg")
+const offOf = f => f.off || ((f.ext || '').match(/^fl:\d{4}-\d{2}-\d{2}:(\d{2}:\d{2})/) || [])[1] || '';
+
+function mfbImport(text) {
+  const rows = parseCsv(text.replace(/^﻿/, ''));
+  const head = (rows.shift() || []).map(h => h.trim());
+  if (!head.includes('Flight ID') || !head.includes('Tail Number')) throw new Error('format');
+  const by = Object.fromEntries((S.mfb || []).map(r => [r.id, r]));
+  let n = 0;
+  for (const raw of rows) {
+    const r = Object.fromEntries(head.map((h, i) => [h, (raw[i] || '').trim()]));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.Date)) continue;
+    const air = hmOrDec(r['Total Flight Time (HH:MM)'], r['Total Flight Time']), gsim = decMin(r['Ground Simulator']);
+    const sim = !air && gsim > 0, durMin = sim ? gsim : air;
+    const t0 = r['Flight Start'] || r['Engine Start'], t1 = r['Flight End'] || r['Engine End'];
+    const cls = r['Category/Class'] || '';
+    const rec = {id: r['Flight ID'], date: r.Date, reg: r['Tail Number'], model: r['ICAO Model'] || (r.Model || '').split(',')[0], cls,
+      route: r.Route || '', start: t0 ? t0.slice(11, 16) : '', end: t1 ? t1.slice(11, 16) : '', durMin, sim,
+      night: decMin(r.Night), ifr: sim ? 0 : Math.max(decMin(r['IFR Time']), decMin(r.IMC) + decMin(r['Simulated Instrument'])),
+      me: /AMEL/.test(cls) && !sim ? durMin : 0, pic: hmOrDec(r['PIC (HH:MM)'], r.PIC), fi: hmOrDec(r['CFI Time (HH:MM)'], r.CFI),
+      dual: decMin(r['Dual Received']), isim: decMin(r['Simulator Instructor Time']),
+      ld: +r['FS Day Landings'] || 0, ln: +r['FS Night Landings'] || 0, note: (r.Comments || '').split('\n')[0].slice(0, 80)};
+    if (!rec.id || (!durMin && !rec.ld && !rec.ln)) continue;
+    if (!by[rec.id]) n++;
+    by[rec.id] = rec;
+  }
+  S.mfb = Object.values(by).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  const l = linkFlights();
+  save();
+  return {n, total: S.mfb.length, ...l};
+}
+
+// Each billed flight (Flightlogger) is attached to its MyFlightBook line:
+// 1) same day, same registration (or both simulator), same duration (±5 min) or same start (±10 min, ±1 or 2 h of time zone);
+// 2) legs that MyFlightBook groups in one line: same day and registration, total duration within 5 min;
+// 3) same day and duration (±2 min) with a different registration, when only one line fits.
+function linkFlights() {
+  const mf = S.mfb || [], byDate = {}, used = new Set();
+  for (const m of mf) (byDate[m.date] = byDate[m.date] || []).push(m);
+  for (const f of S.flights) { delete f.mfb; delete f.mfbNote; }
+  const prevDay = d => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
+  const cands = f => [...(byDate[f.date] || []), ...((clockMin(offOf(f)) ?? 999) < 180 ? byDate[prevDay(f.date)] || [] : [])];
+  const isSim = f => f.type === 'FNPT';
+  const same = (m, f) => (isSim(f) ? m.sim : !m.sim && normReg(m.reg) === normReg(f.reg));
+  const tdiff = (m, f) => { const a = clockMin(m.start), b = clockMin(offOf(f)); return a == null || b == null ? 999 : Math.min(...[0, 60, 120, -60, -120].map(o => Math.abs(a - b + o))); };
+  const fl = S.flights.filter(f => f.date).sort((a, b) => (a.date + offOf(a)).localeCompare(b.date + offOf(b)));
+  for (const f of fl) {
+    let best = null, bs = Infinity;
+    for (const m of cands(f)) {
+      if (used.has(m.id) || !same(m, f)) continue;
+      const dd = Math.abs(m.durMin - f.durMin), td = tdiff(m, f);
+      if (!(dd <= 5 || (td <= 10 && dd <= 15))) continue;
+      if (dd + td < bs) { bs = dd + td; best = m; }
+    }
+    if (best) { f.mfb = best.id; used.add(best.id); }
+  }
+  const groups = {};
+  for (const f of fl.filter(f => !f.mfb)) { const k = f.date + '|' + (isSim(f) ? 'SIM' : normReg(f.reg)); (groups[k] = groups[k] || []).push(f); }
+  for (const g of Object.values(groups)) {
+    if (g.length < 2) continue;
+    const sum = g.reduce((a, f) => a + f.durMin, 0);
+    const m = cands(g[0]).find(m => !used.has(m.id) && same(m, g[0]) && Math.abs(m.durMin - sum) <= 5);
+    if (m) { for (const f of g) { f.mfb = m.id; f.mfbNote = `${g.length} vols regroupés sur une ligne MyFlightBook`; } used.add(m.id); }
+  }
+  for (const f of fl.filter(f => !f.mfb)) {
+    const c = cands(f).filter(m => !used.has(m.id) && !m.sim === !isSim(f) && Math.abs(m.durMin - f.durMin) <= 2);
+    if (c.length === 1) { f.mfb = c[0].id; f.mfbNote = `Immatriculation différente : ${f.reg} dans Flightlogger, ${c[0].reg} dans MyFlightBook`; used.add(c[0].id); }
+  }
+  return {linked: S.flights.filter(f => f.mfb).length, unlinked: S.flights.filter(f => !f.mfb && f.date >= ((mf[0] || {}).date || '9')).length};
+}
+
+// Billed flights attached to each MyFlightBook line
+function billIndex() {
+  const ix = {};
+  for (const f of S.flights) if (f.mfb) (ix[f.mfb] = ix[f.mfb] || []).push(f);
+  return ix;
+}
+
+// ---------- Logbook statistics (MyFlightBook when imported, otherwise the Flightlogger export) ----------
 function storeLogbook(text) {
   const rows = parseCsv(text.replace(/^﻿/, ''));
   const head = (rows.shift() || []).map(h => h.trim());
@@ -1722,10 +1845,21 @@ function bars(rows, fmt) {
     <b class="right nowrap" style="font-variant-numeric:tabular-nums">${fmt(r.v)}</b></div>`).join('');
 }
 
+function statRows() {
+  if (!(S.mfb || []).length) return S.logbook || [];
+  const ix = billIndex();
+  return S.mfb.map(m => {
+    const b = ix[m.id];
+    return {date: m.date, type: m.model || '?', reg: m.reg, client: b ? clientName(b[0].clientId) : 'Non facturé',
+      tot: m.sim ? 0 : m.durMin, night: m.night, ifr: m.ifr, me: m.me, pic: m.pic, fi: m.fi, dual: m.dual,
+      sim: m.sim ? m.durMin : 0, isim: m.isim, ld: m.ld, ln: m.ln};
+  });
+}
+
 function viewStats() {
-  const all = S.logbook || [];
-  const head = `<div class="top"><h2>Logbook</h2><label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer CSV<input type="file" id="flLog" accept=".csv,text/csv" hidden></label></div>`;
-  if (!all.length) return head + `<div class="card muted">Importe l’export CSV du logbook Flightlogger (ici ou depuis Facturation) pour voir tes statistiques.</div>`;
+  const all = statRows();
+  const head = '';
+  if (!all.length) return `<div class="card muted">Importe l’export CSV de MyFlightBook (ou le logbook Flightlogger) pour voir tes statistiques.</div>`;
   const R = statRange(), rows = all.filter(r => r.date >= R.from && r.date <= R.to);
   const sum = k => rows.reduce((a, r) => a + r[k], 0);
   const tiles = [['Temps de vol', sum('tot')], ['Instructeur (FI)', sum('fi')], ['IFR', sum('ifr')], ['Nuit', sum('night')],
@@ -1745,7 +1879,7 @@ function viewStats() {
   <div class="seg" style="grid-template-columns:repeat(3,1fr);margin:6px 0" role="radiogroup" aria-label="Période">
     ${[['12m', '12 mois'], ['year', 'Année'], ['all', 'Tout']].map(([v, l]) => `<label><input type="radio" name="statp" value="${v}"${ui.statPeriod === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}
   </div>
-  <p class="muted" style="margin:6px 0">${esc(R.label)} · ${rows.length} lignes · ${all.length} au total</p>
+  <p class="muted" style="margin:6px 0">${esc(R.label)} · ${rows.length} lignes · ${all.length} au total · source : ${(S.mfb || []).length ? 'MyFlightBook' : 'Flightlogger'}</p>
   <div class="card"><div class="sub" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
     ${tiles.map(([l, v]) => `<div><span class="muted">${l}</span><br><b style="font-size:24px">${hhmm(v)}</b></div>`).join('')}
   </div>
@@ -1835,7 +1969,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v30</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v31</p>`;
 }
 
 
@@ -1957,8 +2091,9 @@ const ACT = {
   },
   impDo() {
     const sel = impVisible().filter(([r]) => r.sel).map(([r]) => r);
-    for (const r of sel) S.flights.push({id: uid(), ext: r.ext, date: r.date, clientId: r.clientId, student: r.student, reg: r.reg,
+    for (const r of sel) S.flights.push({id: uid(), ext: r.ext, date: r.date, off: r.off, clientId: r.clientId, student: r.student, reg: r.reg,
       type: r.type, durMin: r.durMin, returnLeg: r.returnLeg, tier: tierFor(r.clientId, r.note) || r.tier, note: r.note});
+    linkFlights();
     if (ui.imp.month !== 'all') ui.month = ui.imp.month;
     ui.imp = null; save(); render(); window.scrollTo(0, 0);
     toast(`${sel.length} vol${sel.length > 1 ? 's' : ''} importé${sel.length > 1 ? 's' : ''}`);
@@ -2046,8 +2181,14 @@ document.addEventListener('change', e => {
     save(); toast('Enregistré');
   }
   if (t.id === 'flFile' && t.files[0]) {
-    t.files[0].text().then(txt => { ui.imp = flImport(txt); storeLogbook(txt); render(); window.scrollTo(0, 0); })
-      .catch(() => toast('Fichier non reconnu : exporte le logbook Flightlogger en CSV'));
+    t.files[0].text().then(txt => {
+      if (/"?Flight ID"?\s*,/.test(txt.slice(0, 600)) && /Tail Number/.test(txt.slice(0, 600))) {
+        const r = mfbImport(txt); render();
+        toast(`MyFlightBook : ${r.n} vol${r.n > 1 ? 's' : ''} ajouté${r.n > 1 ? 's' : ''} · ${r.linked} vol${r.linked > 1 ? 's' : ''} facturé${r.linked > 1 ? 's' : ''} rapproché${r.linked > 1 ? 's' : ''}`);
+        return;
+      }
+      ui.imp = flImport(txt); storeLogbook(txt); render(); window.scrollTo(0, 0);
+    }).catch(() => toast('Fichier non reconnu : export CSV de MyFlightBook ou de Flightlogger'));
   }
   if (t.id === 'impMonth') { ui.imp.month = t.value; render(); }
   if (t.dataset.ri != null && ui.imp) {
@@ -2084,6 +2225,7 @@ document.addEventListener('change', e => {
       .catch(() => toast('Fichier non reconnu'));
   }
   if (t.name === 'statp') { ui.statPeriod = t.value; render(); }
+  if (t.name === 'lbview') { ui.lbView = t.value; render(); }
   if (t.id === 'wb_sel') { S.wb.sel = t.value; save(); render(); }
   if (t.id === 'wb_kg') { S.wb.inKg = t.checked; save(); render(); }
   if (t.id === 'wb_l') { S.wb.inL = t.checked; save(); render(); }
