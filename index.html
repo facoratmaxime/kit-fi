@@ -40,7 +40,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 <body>
 
 <style>
-nav.tabs{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100vw;overflow:hidden;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100vw;overflow:hidden;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:60px;min-width:0;padding:0 1px;color:var(--mute);text-decoration:none;font-size:11px;letter-spacing:-.01em;line-height:1.2;font-weight:600}
 nav.tabs a span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::after{content:'';position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#e53935}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc)}
@@ -68,6 +68,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::a
   <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Logbook</span></a>
   <a href="#debriefs" data-v="debriefs" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Débriefs</span></a>
   <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg><span>Météo</span></a>
+  <a href="#briefings" data-v="briefings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v3h6V3M9 11h6M9 15h4"/></svg><span>Briefings</span></a>
   <a href="#previsions" data-v="previsions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18"/><path d="M4 15l14-6 2 2-12 6-4-2z"/><path d="M9 11l-3-4h2l5 3"/></svg><span>Prévisions</span></a>
   <a href="#tools" data-v="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.3-.6-.6-2.3z"/></svg><span>Tools</span></a>
   <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Réglages</span></a>
@@ -98,6 +99,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::a
 .flight{display:grid;grid-template-columns:1fr auto;gap:2px 12px}
 .flight .amt{font-weight:700;text-align:right;white-space:nowrap}
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-right:4px}
+.card.brief p{margin:6px 0;font-size:15px}.card.brief h3{margin-bottom:6px}
 .pill.warnp{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
 .pill.bill.acv{background:color-mix(in srgb,var(--ok) 14%,transparent);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
 .pill.bill{background:color-mix(in srgb,var(--acc) 14%,transparent);border-color:color-mix(in srgb,var(--acc) 40%,transparent)}
@@ -175,6 +177,17 @@ const ASTONFLY_FLEET = ['F-GVBV', 'F-HAEC', 'F-HAPD', 'F-HFPH', 'F-HIJI', 'F-HON
   'F-GYGM', 'F-HIDY', 'F-GNTS', 'F-HVES', 'F-HGAF', 'F-HLIN', 'F-HING', 'F-HLIC', 'F-HCLA', 'F-GIPU'];
 const CANAVIA_FLEET = ['F-HATI', 'EC-OCY', 'EC-OCZ', 'EC-OII', 'EC-NJF', 'EC-NQG', 'EC-NUV', 'D-EVWW', 'EC-ORF', 'EC-OAD', 'EC-MZZ', 'EC-CUC', 'EC-OYT', 'EC-OYS'];
 const PARISAERO_FLEET = ['F-GDES', 'F-BUPA', 'F-HDOV', 'F-HAQI', 'F-GTOC', 'F-HBIA', 'F-GMKM', 'F-GXGL', 'F-HADP', 'F-GMIP', 'F-HDKY', 'F-SIMU'];
+// Aircraft data: flaps, Vr, initial climb (Vx), normal climb (Vy), best glide (Vbg), in KIAS.
+// C172 from the Astonfly OM example; the others from the Canavia SOP annex 6.1 (rev. 10, 03/07/2026).
+const BRIEF_TYPES = {
+  C172: {name: 'C172', flaps: '10°', vr: 55, vx: 70, vy: 80, vbg: ''},
+  P208: {name: 'P2008 JC', flaps: '', vr: 50, vx: 60, vy: 70, vbg: 70},
+  C150: {name: 'F150M', flaps: '', vr: 50, vx: 60, vy: 70, vbg: 60},
+  PIVI: {name: 'Pipistrel Virus', flaps: '', vr: 45, vx: 60, vy: 78, vbg: 70},
+  P06T: {name: 'P2006T', flaps: '', vr: 67, vx: 75, vy: 85, vbg: 84},
+  P210: {name: 'P2010', flaps: '', vr: 60, vx: 75, vy: 82, vbg: 84}};
+// Aerodromes: elevation, TOSA, runways (designator → heading). GCLB from the ENAIRE VFR guide (June 2025).
+const BRIEF_ADS = {LFPN: {elev: 538, tosa: 1040, rwys: '07L 25R'}, GCLB: {elev: 25, tosa: '', rwys: '07 25'}};
 const ASTONFLY_TIERS = {mode: 'tiers', tierUnit: 'flight', tiers: [{name: 'A', ttc: 80}, {name: 'B', ttc: 100}, {name: 'C', ttc: 120}]};
 // Template from the Cessna 172S POH (normal category). To check against the aircraft's own POH and weighing report.
 const WB_TEMPLATES = {
@@ -353,7 +366,11 @@ function migrate(s) {
   }
   { const pa = s.clubs.find(c => c.id === 'parisaero'); if (pa && !pa.km) pa.km = 28; }
   for (const c of s.clients || []) if (!c.fleet) c.fleet = /astonfly/i.test(c.name) ? [...ASTONFLY_FLEET] : /canavia/i.test(c.name) ? [...CANAVIA_FLEET] : [];
-  if (!s.circuit) s.circuit = {astonfly: {alt: 1200, elev: 538}, canavia: {alt: 500, elev: 0}};
+  if (!s.brief) s.brief = {types: JSON.parse(JSON.stringify(BRIEF_TYPES)), ads: JSON.parse(JSON.stringify(BRIEF_ADS)), gcal: {clientId: '', cals: [], list: [], events: [], t: 0, ok: false}};
+  for (const [k, t] of Object.entries(BRIEF_TYPES)) { const u = s.brief.types[k]; if (!u) s.brief.types[k] = {...t}; else if (u.vbg == null) u.vbg = t.vbg; }
+  for (const [k, a] of Object.entries(BRIEF_ADS)) if (!s.brief.ads[k]) s.brief.ads[k] = {...a};
+  if (s.circuit && s.circuit.canavia && !s.circuit.canavia.elev && !s.circuitElevSet) { s.circuit.canavia.elev = 25; s.circuitElevSet = true; }
+  if (!s.circuit) { s.circuit = {astonfly: {alt: 1200, elev: 538}, canavia: {alt: 500, elev: 25}}; s.circuitElevSet = true; }
   if (!s.wb) { const p = {id: 'wb1', reg: '', ...JSON.parse(JSON.stringify(WB_TEMPLATES.c172s)), empty: {w: 0, arm: 0}, verified: false}; s.wb = {profiles: [p], sel: p.id, load: {}, inKg: true, inL: true}; }
   for (const pr of WB_PRESETS) if (!s.wb.profiles.some(x => x.id === pr.id)) s.wb.profiles.push(JSON.parse(JSON.stringify(pr)));
   if (!s.ifr) { s.ifr = JSON.parse(JSON.stringify(IFR_DEFAULTS)); s.ifrVer = 5; }
@@ -418,7 +435,7 @@ function amounts(f) {
 }
 
 // UI state that is not persisted
-const ui = {lbView: 'month', fcMode: (() => { try { return localStorage.getItem('kitfi.fcmode') || 'vfr'; } catch (e) { return 'vfr'; } })(), statPeriod: '12m', soloChk: new Set(), soloChkOpen: false, fcSite: (() => { try { return localStorage.getItem('kitfi.fcsite') || 'astonfly'; } catch (e) { return 'astonfly'; } })(), tool: 'heures', open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
+const ui = {brief: null, briefDay: '', lbView: 'month', fcMode: (() => { try { return localStorage.getItem('kitfi.fcmode') || 'vfr'; } catch (e) { return 'vfr'; } })(), statPeriod: '12m', soloChk: new Set(), soloChkOpen: false, fcSite: (() => { try { return localStorage.getItem('kitfi.fcsite') || 'astonfly'; } catch (e) { return 'astonfly'; } })(), tool: 'heures', open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
 
 // ---------- Views ----------
 function viewFlights() {
@@ -1439,7 +1456,7 @@ function circuitCard(r, site) {
         <div><label for="tp_alt">TDP (ft QNH)</label><input id="tp_alt" data-tp="alt" data-site="${site}" inputmode="numeric" value="${c.alt}"></div>
         <div><label for="tp_elev">Altitude terrain (ft)</label><input id="tp_elev" data-tp="elev" data-site="${site}" inputmode="numeric" value="${c.elev}"></div>
       </div>
-      ${site === 'canavia' ? '<p class="muted">Altitude de GCLB laissée à 0 ft par défaut (TDP compté comme hauteur sol, plus prudent) : renseigne-la si le TDP de 500 ft est une altitude QNH.</p>' : ''}
+      ${site === 'canavia' ? '<p class="muted">Altitude de GCLB : 25 ft (guide VFR ENAIRE). Si les 500 ft du TDP sont une hauteur sol et non une altitude QNH, mets l’altitude terrain à 0.</p>' : ''}
     </details>
   </div>`;
 }
@@ -1995,6 +2012,188 @@ function viewStats() {
   </div>`;
 }
 
+// ---------- Briefings of the day (Astonfly T-RIBETT and safety briefing, Canavia take-off briefing) ----------
+const rwyHeading = d => { const m = /^(\d{2})/.exec(d); return m ? +m[1] * 10 : null; };
+const typeOfReg = reg => { const m = [...(S.mfb || [])].reverse().find(x => normReg(x.reg) === normReg(reg) && !x.sim); return m ? m.model : ''; };
+const briefClient = id => (/canavia/i.test(clientName(id)) ? 'canavia' : 'astonfly');
+
+// Wind and QNH from the last METAR of an aerodrome (CheckWX cache, works offline)
+function metarOf(ad) {
+  const m = (wxCache.metar || {})[ad];
+  if (!m || !m.raw) return null;
+  const raw = m.raw, w = /\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT\b/.exec(raw), q = /\bQ(\d{4})\b/.exec(raw), a = /\bA(\d{4})\b/.exec(raw);
+  return {raw, obs: m.obs, dir: w && w[1] !== 'VRB' ? +w[1] : null, spd: w ? +w[2] : null, gust: w && w[3] ? +w[3] : null,
+    qnh: q ? +q[1] : a ? Math.round(+a[1] / 100 * 33.8639) : null};
+}
+// Runway with the most headwind and its crosswind component
+function bestRunway(ad, met) {
+  const list = String((S.brief.ads[ad] || {}).rwys || '').split(/[\s,/]+/).filter(Boolean).map(d => ({d, h: rwyHeading(d)})).filter(r => r.h != null);
+  if (!list.length) return null;
+  if (!met || met.dir == null || !met.spd) return {d: list[0].d, head: null, cross: null};
+  let best = null;
+  for (const r of list) { const a = (met.dir - r.h) * Math.PI / 180, head = met.spd * Math.cos(a), cross = Math.abs(met.spd * Math.sin(a)); if (!best || head > best.head) best = {d: r.d, head, cross}; }
+  return best;
+}
+const adCoords = id => { const c = (wxCache.coords || {})[id]; if (c) return c; for (const s of Object.values(S.ifr || {})) { const a = (s.ads || []).find(x => x.id === id); if (a) return [a.lat, a.lon]; } return null; };
+function distNmAd(a, b) {
+  const p = adCoords(a), q = adCoords(b); if (!p || !q || a === b) return null;
+  const r = Math.PI / 180, dLat = (q[0] - p[0]) * r, dLon = (q[1] - p[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(p[0] * r) * Math.cos(q[0] * r) * Math.sin(dLon / 2) ** 2;
+  return Math.round(2 * 3440.065 * Math.asin(Math.sqrt(h)));
+}
+
+// Guess the briefing fields from a calendar event (client, registration, aerodromes)
+function fromEvent(ev) {
+  const txt = [ev.title, ev.desc, ev.loc].join(' ').toUpperCase();
+  const regs = [...txt.matchAll(/\b(F-?[A-Z]{4}|EC-?[A-Z]{3}|D-?E[A-Z]{3})\b/g)].map(m => m[1].includes('-') ? m[1] : m[1].replace(/^(F|EC|D)/, '$1-'));
+  const reg = regs.find(r => S.clients.some(c => inFleet(c.fleet, r)) || S.clubs.some(c => inFleet(c.regs, r))) || regs[0] || '';
+  const ads = [...txt.matchAll(/\b((?:LF|GC|LE)[A-Z]{2})\b/g)].map(m => m[1]);
+  const cl = S.clients.find(c => new RegExp(c.name.replace(/[^\w]/g, ''), 'i').test(txt)) || S.clients.find(c => reg && inFleet(c.fleet, reg));
+  const kind = cl ? briefClient(cl.id) : /^(EC|D-)/.test(reg) || ads.some(a => a.startsWith('GC')) ? 'canavia' : 'astonfly';
+  const base = kind === 'canavia' ? 'GCLB' : 'LFPN';
+  return {kind, reg, type: typeOfReg(reg), dep: ads[0] || base, arr: ads[1] || ads[0] || base, time: ev.start, title: ev.title, ifr: /\bIFR|IR\b|SPIC|IRI/.test(txt)};
+}
+
+function newBrief(ev) {
+  const b = ev ? fromEvent(ev) : {kind: ui.fcSite === 'canavia' ? 'canavia' : 'astonfly', reg: '', type: 'C172', dep: ui.fcSite === 'canavia' ? 'GCLB' : 'LFPN', arr: '', time: '', title: '', ifr: false};
+  if (!b.arr) b.arr = b.dep;
+  if (!b.type) b.type = b.kind === 'canavia' ? 'P208' : 'C172';
+  const ad = S.brief.ads[b.dep] || {};
+  return {...b, rwy: '', mass: '', alt: b.dep === 'LFPN' ? '1200' : '', turn: '', track: '', fltId: '', auto: 'FD ON, NAV SELECTED', seat: 'left', tosa: ad.tosa || ''};
+}
+
+function briefText(b) {
+  const T = S.brief.types[b.type] || {name: b.type, flaps: '', vr: '', vx: '', vy: ''}, met = metarOf(b.dep), ad = S.brief.ads[b.dep] || {};
+  const rw = b.rwy || (bestRunway(b.dep, met) || {}).d || '__';
+  const utc = new Date(); const time = pad(utc.getUTCHours()) + pad(utc.getUTCMinutes());
+  const ind = met && met.qnh && ad.elev != null ? ad.elev : null;
+  const dist = distNmAd(b.dep, b.arr);
+  const wind = met && met.spd != null ? `wind ${met.dir == null ? 'VRB' : pad3(met.dir)}/${met.spd}${met.gust ? 'G' + met.gust : ''} kt` : 'wind —';
+  const v = x => (x === '' || x == null ? '__' : x);
+  if (b.kind === 'canavia') return [
+    ['NORMAL TAKE-OFF BRIEFING', [
+      `We will depart from Runway ${rw}. We will do the Line Up Checklist upon entering the runway.`,
+      'We shall put heels on the floor and toes on the pedals and progressively apply full power, whilst pressing right rudder to maintain runway centreline.',
+      'We will do the following callouts: upon having a reading on the ASI we call out loud "AIRSPEED ALIVE". At 40 KIAS we will check the engine instruments and call out "ENGINE INSTRUMENTS CHECKED", in other case we will abort the take-off.',
+      `Upon reaching take-off decision and rotation speed ${v(T.vr)} KIAS (VR) we will initiate the rotation and call out "VR - ROTATE".`,
+      `We climb out at minimum speed of VX (${v(T.vx)} KIAS) and upon reaching 400 feet over aerodrome elevation we will climb and accelerate the aircraft to VY (${v(T.vy)} KIAS) normal climbing speed and we perform the After Take-Off Checklist.`,
+      met && met.gust ? `Gusts ${met.gust} kt: decide now the V-speed increment (half the gust factor, ${Math.round((met.gust - met.spd) / 2)} kt).` : ''].filter(Boolean)],
+    ['EMERGENCY TAKE-OFF BRIEFING', [
+      'In case of any malfunction on the take-off run before rotation (e.g. engine failure) we will abort by pulling back the throttle and applying brakes. We will vacate the runway if able and apply Emergency Checklist.',
+      'In case of engine failure after rotation with sufficient runway available we will close the throttle, lower the nose and land straight ahead on remaining runway, setting flaps as required, and after landing apply Emergency Checklist.',
+      'In case of an engine failure after rotation without enough runway remaining, we will lower the nose, establish reference speed, set full flaps and land straight ahead in the most suitable place, avoiding obstacles by turning no more than 45 degrees either side, and apply if possible Emergency Checklist.',
+      `In case of engine failure after rotation without runway remaining and above 500 feet AGL, we will pitch to adopt best gliding speed${T.vbg ? ' (' + T.vbg + ' KIAS)' : ''} and perform a forced landing in the most suitable place or, at pilot in command choice, initiate a 180 degrees (max 30° roll) turn away from obstacles (into the wind if none) to land on the opposite runway and, if possible, try to restart engine and apply Emergency Checklist.`]],
+    ['MÉTÉO', [met ? `${b.dep} : ${met.raw}` : `Pas de METAR ${b.dep} en cache (onglet Météo).`, met && met.qnh ? `QNH ${met.qnh} · ${wind}` : '']]
+  ].map(([h, l]) => [h, l.filter(Boolean)]);
+  return [
+    ['T-RIBETT · avant le roulage', [
+      `TEM: Taxi HS, SID/RWY change, TWY conditions, RWY condition, Terrain, Weather — ${wind}${met && met.gust ? ', gusts' : ''}${(bestRunway(b.dep, met) || {}).cross >= 10 ? `, crosswind ${Math.round(bestRunway(b.dep, met).cross)} kt` : ''}.`,
+      `Route: ${b.ifr && b.fltId ? b.fltId : v(b.reg)}, ${v(b.dep)} to ${v(b.arr)}${dist ? `, total distance ${dist} NM` : ''}.`,
+      `Instruments: Time ${time} UTC, QNH ${met && met.qnh ? met.qnh : '____'} indicating ${ind != null ? ind + ' ft' : '___ ft'}, TOSA ${b.tosa ? b.tosa + ' ft' : '____'}, FLT ID set.`,
+      `Briefing: This is a ${T.name} ${b.seat} seat take off. Runway ${rw}. Flaps ${T.flaps || '__'}. Vr ${v(T.vr)} kt, Initial Climb ${v(T.vx)} kt, Normal Climb ${v(T.vy)} kt. Altitude ${v(b.alt)} ft, ${b.turn ? b.turn + ' turn' : '____ turn'}, track ${b.track ? b.track + '°' : '___°'}. Automation: ${b.auto || '—'}.`,
+      `Emergency: classic safety briefing (return to ${b.dep}: VMC circuit pattern or chosen IMC procedure).`,
+      'Taxi: describe taxi route and hot spots, or say it is known by the crew.',
+      `Trajectory: ${b.ifr ? 'SID description' : 'VFR trajectory description'}.`]],
+    ['SAFETY BRIEFING · au point d’arrêt', [
+      `1) TEM — ${wind}.`, `2) Runway ${rw}.`, `3) Take-off mass ${b.mass ? b.mass + ' kg' : '____ kg'}.`, `4) Take-off configuration: flaps ${T.flaps || '__'}.`,
+      `5) Speeds: Vr ${v(T.vr)} kt, Initial Climb ${v(T.vx)} kt, Normal Climb ${v(T.vy)} kt.`, `6) First target altitude ${v(b.alt)} ft.`,
+      `7) First heading or route: ${b.turn ? b.turn + ' turn, ' : ''}track ${b.track ? b.track + '°' : '___°'}.`,
+      '8) Any failure or alarm before Vr: call "STOP" and describe the actions.', '9) Failure after Vr: remind emergency procedures.',
+      '10) Radio failure procedure.', `11) Automation: ${b.auto || 'RAW data'}.`, '"ANY QUESTIONS?" … "BRIEFING COMPLETED".']],
+    ['MÉTÉO', [met ? `${b.dep} : ${met.raw}` : `Pas de METAR ${b.dep} en cache (onglet Météo).`, (wxCache.taf || {})[b.dep] ? String(wxCache.taf[b.dep]).replace(/^(?!TAF)/, 'TAF ') : '']]
+  ].map(([h, l]) => [h, l.filter(Boolean)]);
+}
+const pad3 = n => String(n).padStart(3, '0');
+
+// ---------- Google Calendar (read-only, Google Identity Services token in the browser; events kept offline) ----------
+const GSI_URL = 'https://accounts.google.com/gsi/client';
+let gTok = null, gsiLoading = null;
+function loadGsi() {
+  if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+  return gsiLoading = gsiLoading || new Promise((ok, ko) => { const s = document.createElement('script'); s.src = GSI_URL; s.async = true; s.onload = ok; s.onerror = () => { gsiLoading = null; ko(new Error('Google injoignable (réseau ?)')); }; document.head.appendChild(s); });
+}
+// Must run from a tap: Google opens its consent window
+function gcalToken() {
+  if (gTok && gTok.exp > Date.now() + 60e3) return Promise.resolve(gTok.token);
+  return loadGsi().then(() => new Promise((ok, ko) => {
+    const c = google.accounts.oauth2.initTokenClient({client_id: S.brief.gcal.clientId, scope: 'https://www.googleapis.com/auth/calendar.readonly',
+      callback: r => { if (r.error) return ko(new Error(r.error_description || r.error)); gTok = {token: r.access_token, exp: Date.now() + (+r.expires_in || 3600) * 1000}; ok(gTok.token); },
+      error_callback: e => ko(new Error(e && e.type === 'popup_closed' ? 'Connexion annulée' : 'Connexion Google refusée'))});
+    c.requestAccessToken({prompt: S.brief.gcal.ok ? '' : 'consent'});
+  }));
+}
+const gcalState = {busy: false, error: ''};
+async function gcalSync() {
+  const G = S.brief.gcal;
+  if (!G.clientId) { gcalState.error = 'Renseigne l’identifiant client Google dans Réglages › Agenda.'; render(); return; }
+  gcalState.busy = true; gcalState.error = ''; render();
+  try {
+    const tok = await gcalToken(), H = {Authorization: 'Bearer ' + tok};
+    const lr = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader', {headers: H});
+    if (!lr.ok) throw new Error('Agenda Google : erreur ' + lr.status);
+    G.list = ((await lr.json()).items || []).map(c => ({id: c.id, name: c.summaryOverride || c.summary, primary: !!c.primary}));
+    if (!G.cals.length) G.cals = G.list.filter(c => c.primary).map(c => c.id);
+    const from = new Date(); from.setDate(from.getDate() - 1); from.setHours(0, 0, 0, 0);
+    const to = new Date(from); to.setDate(to.getDate() + 16);
+    const events = [];
+    for (const cal of G.cals) {
+      const u = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=${from.toISOString()}&timeMax=${to.toISOString()}`;
+      const r = await fetch(u, {headers: H});
+      if (!r.ok) throw new Error('Agenda Google : erreur ' + r.status);
+      for (const e of (await r.json()).items || []) {
+        if (e.status === 'cancelled' || !e.start || !e.start.dateTime) continue;
+        events.push({id: e.id, cal, start: e.start.dateTime, end: (e.end || {}).dateTime || '', title: e.summary || '', desc: (e.description || '').replace(/<[^>]+>/g, ' ').slice(0, 500), loc: e.location || ''});
+      }
+    }
+    G.events = events.sort((a, b) => a.start.localeCompare(b.start)); G.t = Date.now(); G.ok = true;
+    save();
+  } catch (e) { gcalState.error = e.message === 'Failed to fetch' ? 'Pas de réseau : agenda de la dernière synchronisation.' : e.message; }
+  gcalState.busy = false; render();
+}
+
+function viewBriefings() {
+  const G = S.brief.gcal, day = ui.briefDay || today();
+  const evs = (G.events || []).filter(e => localIso(e.start) === day);
+  const b = ui.brief;
+  const days = [0, 1, 2].map(i => { const d = new Date(); d.setDate(d.getDate() + i); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); });
+  let html = `<div class="top"><h2>Briefings</h2><button class="pri" data-act="gcalSync"${gcalState.busy ? ' disabled' : ''}>${gcalState.busy ? 'Synchro…' : 'Synchroniser'}</button></div>
+  <div class="seg" style="grid-template-columns:repeat(3,1fr);margin:6px 0" role="radiogroup" aria-label="Jour">
+    ${days.map((d, i) => `<label><input type="radio" name="bday" value="${d}"${d === day ? ' checked' : ''}><span>${['Aujourd’hui', 'Demain', 'Après-demain'][i]}</span></label>`).join('')}</div>
+  ${gcalState.error ? `<p class="warn">${esc(gcalState.error)}</p>` : ''}
+  <div class="card"><div class="top" style="margin-top:0"><h3>Vols prévus</h3><span class="muted">${G.t ? 'agenda ' + esc(ago(G.t)) : 'agenda non synchronisé'}</span></div>
+    ${evs.map(e => `<div class="lb" data-act="briefEv" data-id="${esc(e.id)}" style="cursor:pointer"><div><b>${esc(localHm(e.start))}</b><br><span class="muted" style="font-size:12px">${e.end ? esc(localHm(e.end)) : ''}</span></div>
+      <div class="lbm"><b>${esc(e.title || 'Sans titre')}</b>${e.loc ? `<br><span class="muted">${esc(e.loc)}</span>` : ''}</div><div><span class="pill">${esc(fromEvent(e).kind === 'canavia' ? 'Canavia' : 'Astonfly')}</span></div></div>`).join('')
+      || `<p class="muted">${G.clientId ? 'Aucun événement ce jour-là dans l’agenda synchronisé.' : 'Connecte ton agenda Google dans Réglages › Agenda, ou prépare un briefing manuellement.'}</p>`}
+    <div class="bar"><button data-act="briefNew">Briefing sans agenda</button></div></div>`;
+  if (!b) return html;
+  const types = Object.keys(S.brief.types), met = metarOf(b.dep), br = bestRunway(b.dep, met);
+  html += `<div class="card"><div class="top" style="margin-top:0"><h3>${esc(b.title || 'Briefing')}</h3><button data-act="briefClose">Fermer</button></div>
+    <div class="seg" style="grid-template-columns:repeat(2,1fr);margin:6px 0" role="radiogroup" aria-label="Trame">
+      ${[['astonfly', 'Astonfly'], ['canavia', 'Canavia']].map(([k, l]) => `<label><input type="radio" name="bkind" value="${k}"${b.kind === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>
+    <div class="row">
+      <div><label>Immatriculation</label><input data-bf="reg" value="${esc(b.reg)}" style="text-transform:uppercase"></div>
+      <div><label>Type</label><select data-bf="type">${[...new Set([...types, b.type])].filter(Boolean).map(t => `<option${t === b.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+      <div><label>Départ</label><input data-bf="dep" value="${esc(b.dep)}" maxlength="4" style="text-transform:uppercase"></div>
+      <div><label>Arrivée</label><input data-bf="arr" value="${esc(b.arr)}" maxlength="4" style="text-transform:uppercase"></div>
+      <div><label>Piste${br && !b.rwy ? ` (vent : ${esc(br.d)})` : ''}</label><input data-bf="rwy" value="${esc(b.rwy)}" placeholder="${esc(br ? br.d : '')}" style="text-transform:uppercase"></div>
+      ${b.kind === 'astonfly' ? `
+      <div><label>Masse au décollage (kg)</label><input data-bf="mass" inputmode="numeric" value="${esc(b.mass)}"></div>
+      <div><label>Altitude cible (ft)</label><input data-bf="alt" inputmode="numeric" value="${esc(b.alt)}"></div>
+      <div><label>Virage</label><select data-bf="turn"><option value="">—</option>${['Left', 'Right'].map(x => `<option${b.turn === x ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div><label>Route (°)</label><input data-bf="track" inputmode="numeric" value="${esc(b.track)}"></div>
+      <div><label>TOSA (ft)</label><input data-bf="tosa" inputmode="numeric" value="${esc(b.tosa)}"></div>
+      <div><label>Automatismes</label><input data-bf="auto" value="${esc(b.auto)}"></div>
+      <div><label>Règles</label><select data-bf="ifr"><option value="">VFR</option><option value="1"${b.ifr ? ' selected' : ''}>IFR</option></select></div>` : ''}
+    </div>
+    ${S.brief.types[b.type] ? '' : `<p class="warn">Vitesses du type ${esc(b.type)} à renseigner dans Réglages › Briefings.</p>`}
+  </div>
+  <div class="fcgrid">${briefText(b).map(([h, lines]) => `<div class="card brief"><h3>${esc(h)}</h3>${lines.map(l => `<p>${esc(l)}</p>`).join('')}</div>`).join('')}</div>
+  <div class="bar"><button class="pri" data-act="briefCopy">Copier le briefing</button></div>
+  <p class="muted">Météo : dernier METAR/TAF reçu dans l’onglet Météo${met && met.obs ? ' (' + esc(ago(Date.parse(met.obs))) + ')' : ''}. Trames : OM Astonfly B.2.2.6.1 et B.2.2.6.2, manuel Canavia 2.7 (FOR-OPV-033).</p>`;
+  return html;
+}
+const localIso = s => { const d = new Date(s); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+
 // ---------- Settings ----------
 function clientSummary(c) {
   if (c.mode === 'tiers') return `Blocs ${(c.tiers || []).map(t => `${t.name} ${dec(t.ttc)} €`).join(' / ')} TTC`;
@@ -2052,6 +2251,20 @@ function viewSettings() {
     <p class="muted">Un vol compte pour un aéroclub s’il est fait sur l’un de ses avions avec du temps instructeur (ou instructeur simulateur) dans MyFlightBook. Une présence = un jour de vol au club.</p>
   </details>
 
+  <details class="card set" data-sec="agenda"${secOpen('agenda')}>
+    <summary><div><h3>Agenda et briefings</h3><span class="muted">${S.brief.gcal.clientId ? 'Google Agenda configuré' : 'Google Agenda non configuré'} · ${Object.keys(S.brief.types).length} types d’avion</span></div></summary>
+    <label for="s_gcid">Identifiant client OAuth Google (se termine par .apps.googleusercontent.com)</label>
+    <input id="s_gcid" data-gc="clientId" value="${esc(S.brief.gcal.clientId)}" autocomplete="off" spellcheck="false">
+    ${(S.brief.gcal.list || []).length ? `<label>Agendas à lire</label>${S.brief.gcal.list.map(c => `<label class="chk"><input type="checkbox" data-gcal="${esc(c.id)}"${S.brief.gcal.cals.includes(c.id) ? ' checked' : ''}> ${esc(c.name)}${c.primary ? ' (principal)' : ''}</label>`).join('')}` : ''}
+    <div class="bar"><button data-act="gcalSync">${S.brief.gcal.ok ? 'Synchroniser' : 'Connecter Google Agenda'}</button>${S.brief.gcal.ok ? '<button data-act="gcalForget">Oublier l’agenda</button>' : ''}</div>
+    <p class="muted">Accès en lecture seule. Les événements des 15 prochains jours sont gardés sur l’appareil pour l’utilisation hors ligne ; la synchronisation se lance depuis un bouton (Google ouvre sa fenêtre de connexion).</p>
+    <label>Types d’avion, un par ligne : TYPE = nom ; volets ; Vr ; montée initiale (Vx) ; montée normale (Vy) ; plané (Vbg)</label>
+    <textarea data-bt="1" rows="6">${esc(Object.entries(S.brief.types).map(([k, t]) => `${k} = ${t.name} ; ${t.flaps} ; ${t.vr} ; ${t.vx} ; ${t.vy} ; ${t.vbg ?? ''}`).join('\n'))}</textarea>
+    <label>Terrains, un par ligne : OACI = altitude ; TOSA ; pistes</label>
+    <textarea data-ba="1" rows="3">${esc(Object.entries(S.brief.ads).map(([k, a]) => `${k} = ${a.elev ?? ''} ; ${a.tosa ?? ''} ; ${a.rwys || ''}`).join('\n'))}</textarea>
+    <p class="muted">Le type est retrouvé depuis l’immatriculation dans MyFlightBook (code OACI : C172, P208, DA42, P06T, PIVI…). Valeurs par défaut : C172 d’après l’exemple de l’OM Astonfly ; P2008 JC, F150M, Virus, P2006T et P2010 d’après l’annexe 6.1 des SOP Canavia (rév. 10). Complète les autres types (DA42, S200, DR400…) avec leur manuel de vol.</p>
+  </details>
+
   <details class="card set" data-sec="weather"${secOpen('weather')}>
     <summary><div><h3>Météo et minima</h3><span class="muted">Clé CheckWX ${S.wx.key ? 'renseignée' : 'manquante'} · visi ${dec(min.vis)} m · plafond ${dec(min.ceil)} ft · vent ${dec(min.gust)} kt</span></div></summary>
     <label for="s_wxkey">Clé API CheckWX (gratuite sur checkwxapi.com)</label>
@@ -2089,12 +2302,12 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v35</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v37</p>`;
 }
 
 
 // ---------- Router ----------
-const VIEWS = {vols: viewFlights, factu: viewBilling, debriefs: viewDebriefs, meteo: viewWeather, previsions: viewPrevisions, tools: viewTools, reglages: viewSettings};
+const VIEWS = {vols: viewFlights, factu: viewBilling, briefings: viewBriefings, debriefs: viewDebriefs, meteo: viewWeather, previsions: viewPrevisions, tools: viewTools, reglages: viewSettings};
 const HIDDEN_VIEWS = ['vols', 'debriefs']; // hidden for now, kept for later
 function current() {
   let h = location.hash.slice(1);
@@ -2107,6 +2320,7 @@ function render() {
   updateToolsBadge();
   flightPreview();
   if (v === 'tools' && ui.tool === 'heures') calcRefresh();
+  if (v === 'briefings' && S.brief.gcal.clientId && navigator.onLine !== false) loadGsi().catch(() => {});
   const fs = ui.fcSite;
   if (v === 'previsions' && ui.fcMode === 'ifr' && window.FIT_FORECAST && FIT_FORECAST.ifrOutlook && !ifrState.busy[fs] && !ifrState.error[fs]
     && (!ifrCache[fs] || ifrCache[fs].key !== ifrKey(fs) || Date.now() - (ifrCache[fs].checked || ifrCache[fs].t) > 3600000)) loadIfr(fs);
@@ -2208,6 +2422,15 @@ const ACT = {
     const vis = impVisible().filter(([r]) => !r.dup), all = vis.every(([r]) => r.sel);
     for (const [r] of vis) r.sel = !all;
     render();
+  },
+  gcalSync() { gcalSync(); },
+  gcalForget() { if (!confirm('Oublier l’agenda synchronisé sur cet appareil ?')) return; Object.assign(S.brief.gcal, {cals: [], list: [], events: [], t: 0, ok: false}); gTok = null; save(); render(); },
+  briefEv(id) { const e = (S.brief.gcal.events || []).find(x => x.id === id); if (e) { ui.brief = newBrief(e); render(); } },
+  briefNew() { ui.brief = newBrief(null); render(); },
+  briefClose() { ui.brief = null; render(); },
+  briefCopy() {
+    const txt = briefText(ui.brief).map(([h, l]) => h + '\n' + l.join('\n')).join('\n\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Briefing copié')).catch(() => toast('Copie impossible'));
   },
   addClub() { S.clubs.push({id: uid(), name: 'Aéroclub', base: '', regs: [], rate: 15, km: 0}); save(); render(); },
   delClub(i) { if (!confirm('Supprimer cet aéroclub ?')) return; S.clubs.splice(+i, 1); save(); render(); },
@@ -2349,6 +2572,27 @@ document.addEventListener('change', e => {
   }
   if (t.name === 'statp') { ui.statPeriod = t.value; render(); }
   if (t.name === 'lbview') { ui.lbView = t.value; render(); }
+  if (t.name === 'bday') { ui.briefDay = t.value; render(); }
+  if (t.name === 'bkind' && ui.brief) { ui.brief.kind = t.value; render(); }
+  if (t.dataset.bf && ui.brief) {
+    const k = t.dataset.bf, v = ['reg', 'dep', 'arr', 'rwy'].includes(k) ? t.value.trim().toUpperCase() : t.value.trim();
+    ui.brief[k] = k === 'ifr' ? !!v : v;
+    if (k === 'reg') { const ty = typeOfReg(v); if (ty) ui.brief.type = ty; }
+    if (k === 'dep') { const a = S.brief.ads[v] || {}; ui.brief.tosa = a.tosa || ''; }
+    render();
+  }
+  if (t.dataset.gc) { S.brief.gcal.clientId = t.value.trim(); gTok = null; save(); toast('Enregistré'); }
+  if (t.dataset.gcal != null) { const id = t.dataset.gcal, c = S.brief.gcal.cals; if (t.checked) { if (!c.includes(id)) c.push(id); } else c.splice(c.indexOf(id), 1); save(); }
+  if (t.dataset.bt) {
+    const out = {};
+    for (const l of t.value.split('\n')) { const m = l.match(/^\s*([\w-]+)\s*=\s*(.*)$/); if (!m) continue; const [name, flaps, vr, vx, vy, vbg] = m[2].split(';').map(x => x.trim()); out[m[1].toUpperCase()] = {name: name || m[1], flaps: flaps || '', vr: +vr || '', vx: +vx || '', vy: +vy || '', vbg: +vbg || ''}; }
+    S.brief.types = out; save(); toast('Enregistré');
+  }
+  if (t.dataset.ba) {
+    const out = {};
+    for (const l of t.value.split('\n')) { const m = l.match(/^\s*([A-Za-z]{4})\s*=\s*(.*)$/); if (!m) continue; const [elev, tosa, rwys] = m[2].split(';').map(x => x.trim()); out[m[1].toUpperCase()] = {elev: elev === '' ? null : +elev, tosa: +tosa || '', rwys: (rwys || '').toUpperCase()}; }
+    S.brief.ads = out; save(); toast('Enregistré');
+  }
   if (t.dataset.perkm) { const n = parseFloat(t.value.replace(',', '.')); S.perKm = isNaN(n) ? 0 : n; save(); toast('Enregistré'); }
   if (t.dataset.ck) {
     const c = S.clubs[+t.closest('[data-club]').dataset.club], k = t.dataset.ck;
