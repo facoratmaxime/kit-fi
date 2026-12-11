@@ -926,6 +926,7 @@ async function fetchWx() {
     }
     wxCache = {t: Date.now(), metar, taf, coords};
     try { localStorage.setItem(WXKEY, JSON.stringify(wxCache)); } catch (e) {}
+    setTimeout(() => gcalSync(true), 500);
   } catch (e) {
     wxState.error = e.message === 'Failed to fetch' ? 'Pas de réseau : affichage des dernières données reçues.' : e.message;
   }
@@ -2176,8 +2177,9 @@ function gcalToken() {
 const gcalState = {busy: false, error: ''};
 async function gcalSync(quiet) {
   const G = S.brief.gcal;
-  if (quiet && (!tokValid() || gcalState.busy || navigator.onLine === false)) return;
-  if (!G.clientId) { gcalState.error = 'Renseigne l’identifiant client Google dans Réglages › Agenda.'; render(); return; }
+  if (quiet && gcalState.busy) { gcalState.again = true; return; }
+  if (quiet && (!tokValid() || navigator.onLine === false)) return;
+  if (!G.clientId) { gcalState.error = 'Renseigne l’identifiant client Google dans Réglages › Synchronisation et agenda.'; ui.open.add('agenda'); location.hash = '#reglages'; render(); return; }
   gcalState.busy = true; gcalState.error = ''; if (!quiet) render(); syncChip();
   try {
     const tok = await gcalToken(), H = {Authorization: 'Bearer ' + tok};
@@ -2206,11 +2208,12 @@ async function gcalSync(quiet) {
   } catch (e) { gcalState.error = e.message === 'Failed to fetch' ? 'Pas de réseau : agenda de la dernière synchronisation.' : e.message; }
   gcalState.busy = false;
   // An automatic sync only redraws the page when something visible changed (keeps fields being typed in)
-  if (!quiet || /récupérées/.test(driveState.msg || '') || current() === 'briefings') render();
+  if (!quiet || /récupér/.test(driveState.msg || '') || ['briefings', 'meteo'].includes(current())) render();
   syncChip();
   if (!quiet && driveState.msg && !driveState.error) toast(driveState.msg);
-  else if (quiet && /récupérées/.test(driveState.msg || '')) toast(driveState.msg);
+  else if (quiet && /Données récupérées/.test(driveState.msg || '')) toast(driveState.msg);
   if (driveState.conflict) toast('Synchro : choix nécessaire, touche le nuage');
+  if (gcalState.again) { gcalState.again = false; setTimeout(() => gcalSync(true), 300); }
 }
 
 function viewBriefings() {
@@ -2219,15 +2222,14 @@ function viewBriefings() {
   const evs = dayEvs.filter(e => roleInfo(calRole(e.cal))), hidden = dayEvs.length - evs.length;
   const b = ui.brief;
   const days = [0, 1, 2].map(i => { const d = new Date(); d.setDate(d.getDate() + i); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); });
-  let html = `<div class="top"><h2>Briefings</h2><button class="pri" data-act="gcalSync"${gcalState.busy ? ' disabled' : ''}>${gcalState.busy ? 'Synchro…' : 'Synchroniser'}</button></div>
+  let html = `<div class="top"><h2>Briefings</h2></div>
   <div class="seg" style="grid-template-columns:repeat(3,1fr);margin:6px 0" role="radiogroup" aria-label="Jour">
     ${days.map((d, i) => `<label><input type="radio" name="bday" value="${d}"${d === day ? ' checked' : ''}><span>${['Aujourd’hui', 'Demain', 'Après-demain'][i]}</span></label>`).join('')}</div>
-  ${gcalState.error ? `<p class="warn">${esc(gcalState.error)}</p>` : ''}${driveState.error && G.ok ? `<p class="warn">${esc(driveState.error)}</p>` : ''}
   <div class="card"><div class="top" style="margin-top:0"><h3>Vols prévus</h3><span class="muted">${G.t ? 'agenda ' + esc(ago(G.t)) : 'agenda non synchronisé'}</span></div>
     ${evs.map(e => { const ri = roleInfo(calRole(e.cal)), tz = ri.tz, other = tz !== Intl.DateTimeFormat().resolvedOptions().timeZone;
       return `<div class="lb" data-act="briefEv" data-id="${esc(e.id)}" style="cursor:pointer"><div><b>${esc(evTime(e.start, tz))}</b><br><span class="muted" style="font-size:12px">${e.end ? esc(evTime(e.end, tz)) : ''}${other ? (tz === 'Atlantic/Canary' ? ' Canaries' : ' Paris') : ''}</span></div>
       <div class="lbm"><b>${esc(e.title || 'Sans titre')}</b>${e.loc ? `<br><span class="muted">${esc(e.loc)}</span>` : ''}</div><div class="right"><span class="pill bill">${esc(ri.label)}</span>${isGround(e) ? '<br><span class="pill">Sol</span>' : ''}</div></div>`; }).join('')
-      || `<p class="muted">${G.clientId ? 'Aucun vol ce jour-là dans l’agenda synchronisé.' : 'Connecte ton agenda Google dans Réglages › Agenda, ou prépare un briefing manuellement.'}</p>`}
+      || `<p class="muted">${G.clientId ? 'Aucun vol ce jour-là dans l’agenda synchronisé.' : 'Connecte Google dans Réglages › Synchronisation et agenda, ou prépare un briefing manuellement.'}</p>`}
     ${hidden ? `<p class="muted" style="margin:6px 0 0">${hidden} événement${hidden > 1 ? 's' : ''} d’agendas perso masqué${hidden > 1 ? 's' : ''}.</p>` : ''}
     <div class="bar"><button data-act="briefNew">Briefing sans agenda</button></div></div>`;
   if (!b) return html;
@@ -2250,7 +2252,7 @@ function viewBriefings() {
       <div><label>Automatismes</label><input data-bf="auto" value="${esc(b.auto)}"></div>
       <div><label>Règles</label><select data-bf="ifr"><option value="">VFR</option><option value="1"${b.ifr ? ' selected' : ''}>IFR</option></select></div>` : ''}
     </div>
-    ${S.brief.types[b.type] ? '' : `<p class="warn">Vitesses du type ${esc(b.type)} à renseigner dans Réglages › Briefings.</p>`}
+    ${S.brief.types[b.type] ? '' : `<p class="warn">Vitesses du type ${esc(b.type)} à renseigner dans Réglages › Synchronisation et agenda.</p>`}
   </div>
   <div class="fcgrid">${briefText(b).map(([h, lines]) => `<div class="card brief"><h3>${esc(h)}</h3>${lines.map(l => `<p>${esc(l)}</p>`).join('')}</div>`).join('')}</div>
   <div class="bar"><button class="pri" data-act="briefCopy">Copier le briefing</button></div>
@@ -2419,7 +2421,7 @@ function viewPerf() {
   <div class="card"><h3>Conditions</h3>
     <p style="margin:4px 0">Altitude-pression <b>${r.pa ?? '—'} ft</b> · altitude-densité <b>${r.da ?? '—'} ft</b>${r.qnh ? ` · QNH ${r.qnh}` : ''}${r.oat != null ? ` · ${r.oat} °C` : ''}</p>
     <p style="margin:4px 0">${r.head == null ? 'Vent : pas de METAR en cache' : `Vent de face ${r.head} kt${r.head < 0 ? ' (arrière)' : ''} · traversier ${r.cross} kt`} sur la ${esc(r.rw || '?')}</p>
-    ${r.pa == null ? '<p class="muted" style="margin:0">Altitude du terrain à renseigner dans Réglages › Agenda et briefings, et METAR du terrain dans l’onglet Météo.</p>' : ''}</div>
+    ${r.pa == null ? '<p class="muted" style="margin:0">Altitude du terrain à renseigner dans Réglages › Synchronisation et agenda, et METAR du terrain dans l’onglet Météo.</p>' : ''}</div>
   <div class="card"><h3>Distances</h3><p class="muted" style="margin:0 0 6px">Lis dans le manuel de vol les distances à 50 ft pour la masse, l’altitude-pression et la température ci-dessus, vent nul ; l’appli applique les coefficients.</p>
     <div class="row"><div><label>Décollage manuel de vol (m)</label><input data-pf="toPoh" inputmode="numeric" value="${esc(P.toPoh)}"></div><div><label>Atterrissage manuel de vol (m)</label><input data-pf="ldPoh" inputmode="numeric" value="${esc(P.ldPoh)}"></div></div>
     <p style="margin:8px 0 4px">Décollage requis : ${verdict(okTo, r.to, P.toda)} <span class="muted">(× ${r.toF.toLocaleString('fr-FR', {maximumFractionDigits: 2})})</span></p>
@@ -2448,36 +2450,46 @@ async function driveSync(H, interactive = true) {
   const q = encodeURIComponent(`name='${DRIVE_FILE}'`);
   const lr = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime,appProperties)`, {headers: H});
   if (!lr.ok) throw new Error(lr.status === 403 ? 'Drive refusé : active « Google Drive API » et le droit drive.appdata dans Google Cloud' : 'Drive : erreur ' + lr.status);
-  const f = ((await lr.json()).files || [])[0];
-  const remoteAt = f ? +((f.appProperties || {}).savedAt || 0) : 0, base = S.syncedAt || 0, localAt = S.savedAt || 0;
+  const f = ((await lr.json()).files || [])[0], P = (f && f.appProperties) || {};
+  const remoteAt = +(P.savedAt || 0), remoteWx = +(P.wxAt || 0), base = S.syncedAt || 0, localAt = S.savedAt || 0, wxAt = wxCache.t || 0;
+  // METAR/TAF received from CheckWX travel with the data, so one call serves every device
+  const takeWx = w => { if (w && w.t > (wxCache.t || 0)) { wxCache = w; try { localStorage.setItem(WXKEY, JSON.stringify(wxCache)); } catch (e) {} return true; } return false; };
   const upload = async () => {
-    const meta = {name: DRIVE_FILE, appProperties: {savedAt: String(localAt || Date.now())}, ...(f ? {} : {parents: ['appDataFolder']})};
+    const meta = {name: DRIVE_FILE, appProperties: {savedAt: String(localAt || Date.now()), wxAt: String(wxCache.t || 0)}, ...(f ? {} : {parents: ['appDataFolder']})};
     const body = new FormData();
     body.append('metadata', new Blob([JSON.stringify(meta)], {type: 'application/json'}));
-    body.append('file', new Blob([JSON.stringify(S)], {type: 'application/json'}));
+    body.append('file', new Blob([JSON.stringify({...S, _wx: wxCache})], {type: 'application/json'}));
     const r = await fetch(f ? `https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=multipart` : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {method: f ? 'PATCH' : 'POST', headers: H, body});
     if (!r.ok) throw new Error('Drive : envoi impossible (' + r.status + ')');
     S.syncedAt = localAt || Date.now(); saveRaw();
-    return 'Sauvegarde envoyée sur Drive';
+    return localAt > base ? 'Sauvegarde envoyée sur Drive' : 'Météo partagée sur Drive';
   };
-  const download = async () => {
+  const fetchRemote = async () => {
     const r = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, {headers: H});
     if (!r.ok) throw new Error('Drive : lecture impossible (' + r.status + ')');
-    const data = await r.json();
+    return r.json();
+  };
+  const download = async () => {
+    const data = await fetchRemote();
+    takeWx(data._wx); delete data._wx;
     S = migrate(data); S.savedAt = remoteAt; S.syncedAt = remoteAt; saveRaw();
     try { linkFlights(); } catch (e) {}
     return 'Données récupérées depuis Drive';
   };
   if (!f) return upload();
   // A fresh device (nothing imported yet) takes the Drive copy without asking
-  if (!(S.mfb || []).length && !S.flights.length && remoteAt) return download();
+  if (!S.syncedAt && !(S.mfb || []).length && !S.flights.length && remoteAt) return download();
   const remoteNew = remoteAt > base, localNew = localAt > base;
   if (remoteNew && localNew) {
     if (!interactive) throw new Error('conflict');
-    return confirm(`Les données ont changé sur cet appareil et sur un autre depuis la dernière synchronisation.\n\nOK : garder celles de CET appareil (Drive sera remplacé).\nAnnuler : récupérer celles de Drive (cet appareil sera remplacé).`) ? upload() : download();
+    if (!confirm(`Les données ont changé sur cet appareil et sur un autre depuis la dernière synchronisation.\n\nOK : garder celles de CET appareil (Drive sera remplacé).\nAnnuler : récupérer celles de Drive (cet appareil sera remplacé).`)) return download();
+    if (remoteWx > wxAt) takeWx((await fetchRemote())._wx);
+    return upload();
   }
   if (remoteNew) return download();
-  if (localNew) return upload();
+  if (localNew) { if (remoteWx > wxAt) takeWx((await fetchRemote())._wx); return upload(); }
+  if (remoteWx > wxAt) { takeWx((await fetchRemote())._wx); return 'Météo récupérée depuis Drive'; }
+  if (wxAt > remoteWx) return upload();
   return 'Drive déjà à jour';
 }
 
@@ -2491,6 +2503,24 @@ const secOpen = id => ui.open.has(id) ? ' open' : '';
 function viewSettings() {
   const min = S.wx.min;
   return `<div class="top"><h2>Réglages</h2></div>
+  <details class="card set" data-sec="agenda"${secOpen('agenda')}>
+    <summary><div><h3>Synchronisation et agenda</h3><span class="muted">${!S.brief.gcal.clientId ? 'Google non configuré' : S.driveAt ? 'Synchronisé ' + esc(ago(S.driveAt)) : 'Pas encore synchronisé'} · ${Object.keys(S.brief.types).length} types d’avion</span></div></summary>
+    <label for="s_gcid">Identifiant client OAuth Google (se termine par .apps.googleusercontent.com)</label>
+    <input id="s_gcid" data-gc="clientId" value="${esc(S.brief.gcal.clientId)}" autocomplete="off" spellcheck="false">
+    ${(S.brief.gcal.list || []).length ? `<label>Agendas à lire et activité associée</label>${S.brief.gcal.list.map(c => `<div class="row" style="align-items:center;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+      <label class="chk" style="margin:0"><input type="checkbox" data-gcal="${esc(c.id)}"${S.brief.gcal.cals.includes(c.id) ? ' checked' : ''}> ${esc(c.name)}${c.primary ? ' (principal)' : ''}</label>
+      <select data-gcrole="${esc(c.id)}" aria-label="Activité de ${esc(c.name)}">${roleOptions().map(([v, l]) => `<option value="${esc(v)}"${calRole(c.id) === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`).join('')}
+    <p class="muted">L’activité de chaque agenda décide du client, de la trame de briefing et du terrain de départ. Les agendas « Perso » sont lus mais masqués dans Briefings.</p>` : ''}
+    <div class="bar"><button class="pri" data-act="gcalSync"${gcalState.busy ? ' disabled' : ''}>${gcalState.busy ? 'Synchro…' : S.brief.gcal.ok ? 'Tout synchroniser' : 'Connecter Google'}</button>${S.brief.gcal.ok ? '<button data-act="gcalForget">Oublier l’agenda</button>' : ''}</div>
+    ${gcalState.error ? `<p class="warn">${esc(gcalState.error)}</p>` : ''}${driveState.error && S.brief.gcal.ok ? `<p class="warn">${esc(driveState.error)}</p>` : ''}
+    <p class="muted">« Tout synchroniser » met à jour l’agenda, échange toutes les données de l’appli avec Drive et partage la dernière météo CheckWX ; le nuage en haut de l’écran fait la même chose, et la synchronisation se fait aussi toute seule pendant l’heure qui suit une connexion Google. Agenda en lecture seule. Les événements des 15 prochains jours sont gardés sur l’appareil pour l’utilisation hors ligne ; la synchronisation se lance depuis un bouton (Google ouvre sa fenêtre de connexion).</p>
+    <p class="muted"><b>Sauvegarde Google Drive</b> : à chaque synchronisation, toutes les données de l’appli (logbook, vols facturés, réglages…) sont échangées avec un dossier caché de ton Drive, propre à l’appli. ${S.driveAt ? 'Dernière sauvegarde ' + esc(ago(S.driveAt)) + '.' : 'Pas encore de sauvegarde.'} Si les deux appareils ont changé, l’appli te demande lesquelles garder.</p>
+    <label>Types d’avion, un par ligne : TYPE = nom ; volets ; Vr ; montée initiale (Vx) ; montée normale (Vy) ; plané (Vbg)</label>
+    <textarea data-bt="1" rows="6">${esc(Object.entries(S.brief.types).map(([k, t]) => `${k} = ${t.name} ; ${t.flaps} ; ${t.vr} ; ${t.vx} ; ${t.vy} ; ${t.vbg ?? ''}`).join('\n'))}</textarea>
+    <label>Terrains, un par ligne : OACI = altitude ; TOSA ; pistes</label>
+    <textarea data-ba="1" rows="3">${esc(Object.entries(S.brief.ads).map(([k, a]) => `${k} = ${a.elev ?? ''} ; ${a.tosa ?? ''} ; ${a.rwys || ''}`).join('\n'))}</textarea>
+    <p class="muted">Le type est retrouvé depuis l’immatriculation dans MyFlightBook (code OACI : C172, P208, DA42, P06T, PIVI…). Valeurs par défaut : C172 d’après l’exemple de l’OM Astonfly ; P2008 JC, F150M, Virus, P2006T et P2010 d’après l’annexe 6.1 des SOP Canavia (rév. 10). Complète les autres types (DA42, S200, DR400…) avec leur manuel de vol.</p>
+  </details>
 
   <details class="card set" data-sec="billing"${secOpen('billing')}>
     <summary><div><h3>Facturation</h3><span class="muted">${S.clients.length} client${S.clients.length > 1 ? 's' : ''} · tarifs et TVA</span></div></summary>
@@ -2538,23 +2568,6 @@ function viewSettings() {
     <p class="muted">Un vol compte pour un aéroclub s’il est fait sur l’un de ses avions avec du temps instructeur (ou instructeur simulateur) dans MyFlightBook. Une présence = un jour de vol au club.</p>
   </details>
 
-  <details class="card set" data-sec="agenda"${secOpen('agenda')}>
-    <summary><div><h3>Agenda et briefings</h3><span class="muted">${S.brief.gcal.clientId ? 'Google Agenda configuré' : 'Google Agenda non configuré'} · ${Object.keys(S.brief.types).length} types d’avion</span></div></summary>
-    <label for="s_gcid">Identifiant client OAuth Google (se termine par .apps.googleusercontent.com)</label>
-    <input id="s_gcid" data-gc="clientId" value="${esc(S.brief.gcal.clientId)}" autocomplete="off" spellcheck="false">
-    ${(S.brief.gcal.list || []).length ? `<label>Agendas à lire et activité associée</label>${S.brief.gcal.list.map(c => `<div class="row" style="align-items:center;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
-      <label class="chk" style="margin:0"><input type="checkbox" data-gcal="${esc(c.id)}"${S.brief.gcal.cals.includes(c.id) ? ' checked' : ''}> ${esc(c.name)}${c.primary ? ' (principal)' : ''}</label>
-      <select data-gcrole="${esc(c.id)}" aria-label="Activité de ${esc(c.name)}">${roleOptions().map(([v, l]) => `<option value="${esc(v)}"${calRole(c.id) === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`).join('')}
-    <p class="muted">L’activité de chaque agenda décide du client, de la trame de briefing et du terrain de départ. Les agendas « Perso » sont lus mais masqués dans Briefings.</p>` : ''}
-    <div class="bar"><button data-act="gcalSync">${S.brief.gcal.ok ? 'Synchroniser' : 'Connecter Google Agenda'}</button>${S.brief.gcal.ok ? '<button data-act="gcalForget">Oublier l’agenda</button>' : ''}</div>
-    <p class="muted">Agenda en lecture seule. Les événements des 15 prochains jours sont gardés sur l’appareil pour l’utilisation hors ligne ; la synchronisation se lance depuis un bouton (Google ouvre sa fenêtre de connexion).</p>
-    <p class="muted"><b>Sauvegarde Google Drive</b> : à chaque synchronisation, toutes les données de l’appli (logbook, vols facturés, réglages…) sont échangées avec un dossier caché de ton Drive, propre à l’appli. ${S.driveAt ? 'Dernière sauvegarde ' + esc(ago(S.driveAt)) + '.' : 'Pas encore de sauvegarde.'} Si les deux appareils ont changé, l’appli te demande lesquelles garder.</p>
-    <label>Types d’avion, un par ligne : TYPE = nom ; volets ; Vr ; montée initiale (Vx) ; montée normale (Vy) ; plané (Vbg)</label>
-    <textarea data-bt="1" rows="6">${esc(Object.entries(S.brief.types).map(([k, t]) => `${k} = ${t.name} ; ${t.flaps} ; ${t.vr} ; ${t.vx} ; ${t.vy} ; ${t.vbg ?? ''}`).join('\n'))}</textarea>
-    <label>Terrains, un par ligne : OACI = altitude ; TOSA ; pistes</label>
-    <textarea data-ba="1" rows="3">${esc(Object.entries(S.brief.ads).map(([k, a]) => `${k} = ${a.elev ?? ''} ; ${a.tosa ?? ''} ; ${a.rwys || ''}`).join('\n'))}</textarea>
-    <p class="muted">Le type est retrouvé depuis l’immatriculation dans MyFlightBook (code OACI : C172, P208, DA42, P06T, PIVI…). Valeurs par défaut : C172 d’après l’exemple de l’OM Astonfly ; P2008 JC, F150M, Virus, P2006T et P2010 d’après l’annexe 6.1 des SOP Canavia (rév. 10). Complète les autres types (DA42, S200, DR400…) avec leur manuel de vol.</p>
-  </details>
 
   <details class="card set" data-sec="weather"${secOpen('weather')}>
     <summary><div><h3>Météo et minima</h3><span class="muted">Clé CheckWX ${S.wx.key ? 'renseignée' : 'manquante'} · visi ${dec(min.vis)} m · plafond ${dec(min.ceil)} ft · vent ${dec(min.gust)} kt</span></div></summary>
@@ -2593,7 +2606,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v40</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v42</p>`;
 }
 
 
@@ -2619,7 +2632,11 @@ function render() {
   if (v === 'previsions' && window.FIT_FORECAST && FIT_FORECAST.dayOutlook && !ol.busy[fs] && !ol.error[fs] && (!fcCache[fs] || fcCache[fs].key !== fcKey(fs) || Date.now() - (fcCache[fs].checked || fcCache[fs].t) > 3600000)) loadOutlook(fs);
   if (v === 'meteo' && S.wx.sortGeo && !geo.busy && (!myPos || Date.now() - myPos.t > 600000)) locate(true);
   // Refresh weather when opening the page with data older than 30 minutes (METAR are issued every 30 min)
-  if (v === 'meteo' && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 1800000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) fetchWx();
+  if (v === 'meteo' && !wxState.loading && S.wx.key && Date.now() - wxCache.t > 1800000 && Date.now() - wxState.lastTry > 60000 && navigator.onLine !== false) {
+    wxState.lastTry = Date.now();
+    if (tokValid() && !gcalState.busy) gcalSync(true).then(() => { if (Date.now() - wxCache.t > 1800000) fetchWx(); else if (current() === 'meteo') render(); });
+    else fetchWx();
+  }
 }
 function updateToolsBadge() {
   const a = document.querySelector('#tabs a[data-v=tools]');
