@@ -98,6 +98,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a{position:relative}nav.tabs a.badge::a
 .flight{display:grid;grid-template-columns:1fr auto;gap:2px 12px}
 .flight .amt{font-weight:700;text-align:right;white-space:nowrap}
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-right:4px}
+.pill.bill.acv{background:color-mix(in srgb,var(--ok) 14%,transparent);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
 .pill.bill{background:color-mix(in srgb,var(--acc) 14%,transparent);border-color:color-mix(in srgb,var(--acc) 40%,transparent)}
 .lb{display:grid;grid-template-columns:5.6em minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-top:1px solid var(--line);align-items:start}
 .lb:first-of-type{border-top:0}.lbm .pill{margin-top:3px;white-space:nowrap}
@@ -337,6 +338,7 @@ function migrate(s) {
   if (!s.ast) s.ast = {from: 8, to: 18, topic: ''};
   if (!s.redLevel) s.redLevel = 40;
   if (!s.solo) s.solo = {tdp: 1200, elev: 538, xwind: 15};
+  if (!s.acv) s.acv = {regs: ['F-HCYR', 'F-HVRS', 'F-GUXI', 'F-GDKL', 'F-BVMC'], rate: 15, km: 86, perKm: 0};
   if (!s.circuit) s.circuit = {astonfly: {alt: 1200, elev: 538}, canavia: {alt: 500, elev: 0}};
   if (!s.wb) { const p = {id: 'wb1', reg: '', ...JSON.parse(JSON.stringify(WB_TEMPLATES.c172s)), empty: {w: 0, arm: 0}, verified: false}; s.wb = {profiles: [p], sel: p.id, load: {}, inKg: true, inL: true}; }
   for (const pr of WB_PRESETS) if (!s.wb.profiles.some(x => x.id === pr.id)) s.wb.profiles.push(JSON.parse(JSON.stringify(pr)));
@@ -632,7 +634,8 @@ function viewYear(year) {
       ${rows.filter(r => r.t.n || r.lb).map(r => `<tr data-act="pickMonth" data-id="${r.ym}" style="cursor:pointer${r.ym === ui.month ? ';font-weight:700;color:var(--acc)' : ''}"><td>${esc(r.name)}</td>${hasLb ? `<td class="right nowrap">${hhmm(r.lb)}</td>` : ''}<td class="right">${r.t.n}</td><td class="right nowrap">${hhmm(r.t.min)}</td><td class="right nowrap">${eur(r.t.ht)}</td></tr>`).join('')}
       <tr><td>Total</td>${hasLb ? `<td class="right nowrap">${hhmm(lbY)}</td>` : ''}<td class="right">${y.n}</td><td class="right nowrap">${hhmm(y.min)}</td><td class="right nowrap">${eur(y.ht)}</td></tr>
     </table></div>
-    <p class="muted" style="margin:6px 0 0">TTC sur l’année : ${eur(y.ht + y.vat)}. Touche un mois pour l’afficher.</p></div>`;
+    <p class="muted" style="margin:6px 0 0">TTC sur l’année : ${eur(y.ht + y.vat)}. Touche un mois pour l’afficher.</p></div>
+    ${acvTotals(year).n ? acvCard(year, 'année ' + year).replace('<h3>Aéroclub (bénévole)</h3>', `<h3>Aéroclub ${esc(year)} : note de frais</h3>`) : ''}`;
 }
 
 // One MyFlightBook line with its billing mention
@@ -641,7 +644,8 @@ function lbRow(m, bills) {
   if (bills) for (const f of bills) {
     const c = client(f.clientId) || {name: '?'}, a = amounts(f);
     tags.push(`<span class="pill bill">${esc(c.name)}${a.tier ? ' · bloc ' + esc(a.tier) : ''} · ${eur(a.ht + a.vat)}${c.vat ? ' TTC' : ''}</span>`);
-  } else if (m.fi || m.isim) tags.push('<span class="pill">Instruction non facturée</span>');
+  } else if (acvLine(m)) tags.push(`<span class="pill bill acv">Aéroclub · bénévole · ${eur(acvAmount(m))}</span>`);
+  else if (m.fi || m.isim) tags.push('<span class="pill">Instruction non facturée</span>');
   const note = bills && bills.find(f => f.mfbNote);
   return `<div class="lb">
     <div><b>${esc(fmtDate(m.date).slice(0, 5))}</b>${m.start ? `<br><span class="muted" style="font-size:12px">${esc(m.start)}${m.end ? '–' + esc(m.end) : ''}Z</span>` : ''}</div>
@@ -662,6 +666,21 @@ function viewLogbookMonth() {
   return `<div class="card"><div class="top" style="margin-top:0"><h3>Vols du mois</h3><span class="muted">${lines.length} ligne${lines.length > 1 ? 's' : ''} · ${hhmm(air)} de vol · ${hhmm(fi)} d’instruction</span></div>
     ${lines.map(m => lbRow(m, ix[m.id])).join('') || '<p class="muted">Aucun vol dans MyFlightBook ce mois-ci.</p>'}
     ${orphan.length ? `<p class="warn" style="margin:10px 0 4px">Facturés mais absents de MyFlightBook :</p>${orphan.map(f => `<div class="lb"><div><b>${esc(fmtDate(f.date).slice(0, 5))}</b><br><span class="muted" style="font-size:12px">${esc(offOf(f))}</span></div><div class="lbm"><b>${esc(f.reg || '-')}</b> <span class="muted">${esc(f.type || '')} · ${esc(f.student || '')}</span><div><span class="pill bill">${esc(clientName(f.clientId))}${f.tier ? ' · bloc ' + esc(f.tier) : ''}</span></div></div><div class="right nowrap"><b>${hhmm(f.durMin)}</b></div></div>`).join('')}` : ''}
+  </div>`;
+}
+
+function acvCard(prefix, label) {
+  const t = acvTotals(prefix);
+  if (!t.n) return '';
+  return `<div class="card acvc">
+    <div class="top"><h3>Aéroclub (bénévole)</h3><span class="muted">${t.n} vol${t.n > 1 ? 's' : ''} · ${t.days} présence${t.days > 1 ? 's' : ''}</span></div>
+    <div class="big">${eur(t.cap)} <span class="muted" style="font-size:15px;font-weight:600">rémunéré</span></div>
+    <table class="sum">
+      <tr><td>Instruction · ${hhmm(t.fi)} × ${eur(S.acv.rate)}/h</td><td class="right nowrap">${eur(t.cap)}</td></tr>
+      <tr><td>Trajets · ${t.days} × ${dec(S.acv.km)} km = ${dec(t.km)} km${S.acv.perKm ? ' × ' + S.acv.perKm.toLocaleString('fr-FR', {maximumFractionDigits: 3}) + ' €' : ''}</td><td class="right nowrap">${S.acv.perKm ? eur(t.kmVal) : '—'}</td></tr>
+      ${S.acv.perKm ? `<tr><td>Frais déclarés (plafonnés)</td><td class="right nowrap">${eur(t.frais)}</td></tr><tr><td>Excédent déclaré en don</td><td class="right nowrap">${eur(t.don)}</td></tr>` : ''}
+    </table>
+    ${S.acv.perKm ? '' : '<p class="muted" style="margin:8px 0 0">Renseigne le barème €/km dans Réglages › Facturation pour calculer les frais et le don.</p>'}
   </div>`;
 }
 
@@ -693,7 +712,7 @@ function viewBilling() {
       <div class="muted">Total ${esc(monthLabel(ui.month))}</div>
       <div class="sub" style="margin-top:4px"><div><span class="muted">Heures facturées</span><br><b style="font-size:26px">${hhmm(mt.min)}</b><br><span class="muted">${dec(mt.min / 60)} h · ${mt.n} vol${mt.n > 1 ? 's' : ''}</span></div>
         <div><span class="muted">Montant facturé</span><br><b style="font-size:26px">${eur(mt.ht)}</b><br><span class="muted">HT · ${eur(mt.ht + mt.vat)} TTC</span></div></div>
-    </div><div class="fcgrid">${cards}</div>` : '<div class="card muted">Aucun vol facturé ce mois-ci.</div>'}
+    </div><div class="fcgrid">${cards}${acvCard(ui.month, monthLabel(ui.month))}</div>` : (acvTotals(ui.month).n ? `<div class="fcgrid">${acvCard(ui.month, monthLabel(ui.month))}</div>` : '<div class="card muted">Aucun vol facturé ce mois-ci.</div>')}
     ${viewLogbookMonth()}
     ${(S.mfb || []).length ? '' : '<p class="muted">Importe l’export CSV de MyFlightBook pour voir tous tes vols du mois, avec la mention de facturation de chacun. L’export Flightlogger reste la source de la facturation.</p>'}
     ${S.flights.length || (S.mfb || []).length ? viewYear(ui.month.slice(0, 4)) : ''}`;
@@ -1844,6 +1863,18 @@ function billIndex() {
   return ix;
 }
 
+// ---------- Aéroclub (volunteer): instruction on the club aircraft is "paid" as expenses, FI hours × rate ----------
+const acvLine = m => !m.sim && m.fi > 0 && S.acv.regs.some(r => normReg(r) === normReg(m.reg));
+const acvAmount = m => m.fi / 60 * S.acv.rate;
+// Yearly or monthly expense report: mileage per presence day, claimed as expenses up to the FI-hours cap, the rest as a donation
+function acvTotals(prefix) {
+  const lines = (S.mfb || []).filter(m => m.date.startsWith(prefix) && acvLine(m));
+  const days = new Set(lines.map(m => m.date)).size, fi = lines.reduce((a, m) => a + m.fi, 0);
+  const cap = fi / 60 * S.acv.rate, km = days * S.acv.km, kmVal = km * S.acv.perKm;
+  const frais = S.acv.perKm ? Math.min(cap, kmVal) : cap, don = S.acv.perKm ? Math.max(0, kmVal - cap) : 0;
+  return {n: lines.length, days, fi, cap, km, kmVal, frais, don};
+}
+
 // ---------- Logbook statistics (MyFlightBook when imported, otherwise the Flightlogger export) ----------
 function storeLogbook(text) {
   const rows = parseCsv(text.replace(/^﻿/, ''));
@@ -1893,7 +1924,7 @@ function statRows() {
   const ix = billIndex();
   return S.mfb.map(m => {
     const b = ix[m.id];
-    return {date: m.date, type: m.model || '?', reg: m.reg, client: b ? clientName(b[0].clientId) : 'Non facturé',
+    return {date: m.date, type: m.model || '?', reg: m.reg, client: b ? clientName(b[0].clientId) : acvLine(m) ? 'Aéroclub' : 'Non facturé',
       tot: m.sim ? 0 : m.durMin, night: m.night, ifr: m.ifr, me: m.me, pic: m.pic, fi: m.fi, dual: m.dual,
       sim: m.sim ? m.durMin : 0, isim: m.isim, ld: m.ld, ln: m.ln};
   });
@@ -1973,6 +2004,16 @@ function viewSettings() {
       <div class="bar"><button class="danger" data-act="delClient" data-i="${i}">Supprimer ce client</button></div>
       </div></details>`).join('')}
     <div class="bar"><button data-act="addClient">+ Client</button></div>
+    <details class="cl-item" data-sec="acv"${secOpen('acv')}>
+      <summary class="set-sum" style="cursor:pointer;min-height:44px;padding:8px 0"><b>Aéroclub (bénévole)</b> <span class="muted">${dec(S.acv.rate)} €/h FI · ${dec(S.acv.km)} km par présence</span></summary>
+      <label>Immatriculations des avions du club (séparées par des virgules)</label><input data-acv="regs" value="${esc(S.acv.regs.join(', '))}">
+      <div class="row">
+        <div><label>Plafond des frais (€ par heure FI)</label><input data-acv="rate" inputmode="decimal" value="${dec(S.acv.rate)}"></div>
+        <div><label>Aller-retour par présence (km)</label><input data-acv="km" inputmode="decimal" value="${dec(S.acv.km)}"></div>
+        <div><label>Barème (€/km)</label><input data-acv="perKm" inputmode="decimal" value="${S.acv.perKm ? S.acv.perKm.toLocaleString('fr-FR', {maximumFractionDigits: 3}) : ''}" placeholder="ex. 0,636"></div>
+      </div>
+      <p class="muted">Un vol compte pour le club s’il est fait sur l’un de ces avions avec du temps instructeur dans MyFlightBook. Une présence = un jour de vol au club. Barème kilométrique fiscal de l’année selon la puissance de ta voiture.</p>
+    </details>
   </details>
 
   <details class="card set" data-sec="weather"${secOpen('weather')}>
@@ -2012,7 +2053,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Tout effacer</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v32</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v33</p>`;
 }
 
 
@@ -2269,6 +2310,12 @@ document.addEventListener('change', e => {
   }
   if (t.name === 'statp') { ui.statPeriod = t.value; render(); }
   if (t.name === 'lbview') { ui.lbView = t.value; render(); }
+  if (t.dataset.acv) {
+    const k = t.dataset.acv;
+    if (k === 'regs') S.acv.regs = t.value.split(/[,;\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
+    else { const n = parseFloat(t.value.replace(',', '.')); S.acv[k] = isNaN(n) ? 0 : n; }
+    save(); toast('Enregistré');
+  }
   if (t.id === 'wb_sel') { S.wb.sel = t.value; save(); render(); }
   if (t.id === 'wb_kg') { S.wb.inKg = t.checked; save(); render(); }
   if (t.id === 'wb_l') { S.wb.inL = t.checked; save(); render(); }
