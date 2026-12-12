@@ -454,7 +454,8 @@ const LINK_DEFAULTS = [
   {name: 'Aerogest', url: 'https://online.aerogest.fr/home/index'},
   {name: 'OpenFlyers ACV', url: 'https://openflyers.com/acv/?tabId=k1bvi2cepmxj5dhrh'},
   {name: 'Webmanuals', url: 'https://clairgroup.webmanuals.aero/login'},
-  {name: 'WeSee GCLB', url: 'https://canavia.ftomanager.com/wesee/'}
+  {name: 'WeSee GCLB', url: 'https://canavia.ftomanager.com/wesee/'},
+  {name: 'Douane DES', url: 'https://www.douane.gouv.fr/service-en-ligne/declaration-europeenne-de-services-des'}
 ];
 function defaults() {
   return {
@@ -540,6 +541,7 @@ function migrate(s) {
   if (!Array.isArray(s.deadlines)) s.deadlines = DL_DEFAULTS.map((name, i) => ({id: 'dl' + i, name, date: '', note: ''}));
   if (!Array.isArray(s.links)) s.links = LINK_DEFAULTS.map(x => ({...x}));
   if (!s.linksWesee) { if (!s.links.some(l => /wesee/.test(l.url))) s.links.push({name: 'WeSee GCLB', url: 'https://canavia.ftomanager.com/wesee/'}); s.linksWesee = 1; }
+  if (!s.linksDes) { if (!s.links.some(l => /douane\.gouv/.test(l.url))) s.links.push({name: 'Douane DES', url: 'https://www.douane.gouv.fr/service-en-ligne/declaration-europeenne-de-services-des'}); s.linksDes = 1; }
   if (!Array.isArray(s.acPerf)) s.acPerf = JSON.parse(JSON.stringify(AC_PERF));
   if ((s.acVer || 1) < 2) {
     // v63: DA42 and P2008 JC NG added, registrations completed; untouched default lists are replaced, edited ones only gain the new types
@@ -2944,7 +2946,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v67</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v68</p>`;
 }
 
 
