@@ -51,7 +51,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 </div>
 <script>
   // Release info: bumped by scripts/release.sh on every deploy (version + production date)
-  var APP = {v: 77, date: '2026-12-14'};
+  var APP = {v: 78, date: '2026-12-14'};
   var appVer = function () { return 'v' + APP.v + ' · ' + new Date(APP.date + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
   document.getElementById('spVer').textContent = appVer();
   // Start-up animation: the dashed circuit spins in, the plane climbs into place, then the screen fades into the app (once per launch, skipped with reduced motion)
@@ -123,6 +123,20 @@ nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{positi
 .clocks .ck b{font-size:15px;font-weight:600;letter-spacing:.02em}
 .clocks .nt{display:inline-flex;align-items:center;gap:2px;opacity:.7;font-size:12px}.clocks .nt svg{width:12px;height:12px}
 .clocks .nt.dark{color:var(--acc);opacity:1;font-weight:700}
+#searchBtn{position:absolute;left:4px;top:50%;transform:translateY(-50%);min-height:32px;min-width:36px;padding:4px 8px;border:0;background:transparent;color:inherit;opacity:.85;display:flex;align-items:center;justify-content:center}
+.pal{position:fixed;inset:0;z-index:70;background:rgba(10,14,20,.45);display:flex;justify-content:center;align-items:flex-start;padding:calc(10px + env(safe-area-inset-top)) 10px 10px}
+.pal-box{width:100%;max-width:560px;background:var(--card);color:var(--ink);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.3);overflow:hidden;animation:palIn .18s ease-out both}
+@keyframes palIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.pal-box input{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px;font-size:17px;background:transparent;color:inherit;outline:none;margin:0}
+.pal-list{max-height:min(62vh,520px);overflow:auto;padding:6px}
+.pal-it{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;padding:8px 12px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;font-weight:400;text-align:left;cursor:pointer}
+.pal-it b{font-weight:600}.pal-it small{color:var(--mute);font-size:12px;white-space:nowrap}
+.pal-it.on{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.pal-empty{padding:16px;color:var(--mute)}
+@media (max-width:600px){#searchBtn{display:none}}
+.sfield{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;margin:10px 0 4px;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--mute);font-weight:400;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.sfield span{flex:1}.sfield kbd{font:500 11px/1 Inter,system-ui,sans-serif;border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+@media (pointer:coarse){.sfield kbd{display:none}}
 #syncChip{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:32px;min-width:32px;padding:4px 6px;border:0;background:transparent;color:inherit;font-size:15px;line-height:1}
 #syncChip .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:2px;vertical-align:middle}
 @media (max-width:380px){.clocks{gap:9px;justify-content:flex-start}.clocks .ck small{font-size:10px}}
@@ -131,6 +145,7 @@ details.info>summary::-webkit-details-marker{display:none}details.info>summary s
 .info-b{font-size:13px;line-height:1.45;color:var(--mute)}.info-b p{margin:4px 0}.info-b ul{margin:4px 0;padding-left:18px}
 </style>
 <div class="clocks" aria-label="Clocks">
+  <button id="searchBtn" data-act="searchOpen" aria-label="Search the app (Ctrl+K)" title="Search (Ctrl+K or /)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
   <span class="ck"><small>UTC</small><b id="clkUtc">--:--</b></span>
   <button class="ck" data-act="nightInfo" data-i="0" id="ckPar"><small>PAR</small><b id="clkPar">--:--</b><span class="nt" id="ntPar"></span></button>
   <button class="ck" data-act="nightInfo" data-i="1" id="ckCny"><small>CNY</small><b id="clkCny">--:--</b><span class="nt" id="ntCny"></span></button>
@@ -2994,6 +3009,7 @@ function viewHome() {
   const hello = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening';
   return `<div class="top"><h2>${hello}</h2><a class="btn gear" href="#reglages" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a></div>
   <p class="muted" style="margin:0 0 4px">${esc(new Date().toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'}))}</p>
+  <button class="sfield" data-act="searchOpen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>Search tools, settings, links…</span><kbd>Ctrl K</kbd></button>
   <div class="fcgrid">
   <div class="card"><div class="top" style="margin-top:0"><h3>Upcoming flights</h3><a href="#briefings" class="muted">Calendar ›</a></div>
     ${next.map(e => { const ri = evInfo(e), d = localIso(e.start);
@@ -3143,6 +3159,80 @@ function viewSettings() {
 
 
 // ---------- Router ----------
+// ---------- Search: every page, tool, setting, link and common action, from the clock bar or Ctrl+K / "/" ----------
+const norm = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function searchIndex() {
+  const out = [], add = (t, s, k, run) => out.push({t, s, k: norm(t + ' ' + s + ' ' + (k || '')), run});
+  const page = (v, setup) => () => { if (setup) setup(); go(v); };
+  const tool = id => page('tools', () => { ui.tool = id; });
+  const sec = id => () => { ui.open.add(id); go('reglages'); setTimeout(() => { const el = document.querySelector(`[data-sec="${id}"]`); if (el) el.scrollIntoView({block: 'start', behavior: 'smooth'}); }, 80); };
+  add('Home', 'Page', 'accueil dashboard upcoming flights base weather month', page('accueil'));
+  add('Logbook', 'Page', 'carnet vols flights billing facturation month mois', page('factu', () => { ui.lbView = 'month'; }));
+  add('Statistics', 'Logbook', 'stats statistiques heures année year chart', page('factu', () => { ui.lbView = 'stats'; }));
+  add('Import CSV', 'Logbook', 'flightlogger myflightbook activities report import fichier', () => { ui.lbView = 'month'; go('factu'); setTimeout(() => { const f = document.getElementById('flFile'); if (f) f.click(); }, 120); });
+  add('Weather', 'Page', 'meteo metar taf checkwx', page('meteo'));
+  add('Calendar', 'Page', 'agenda briefings google calendar planning', page('briefings'));
+  add('New briefing', 'Calendar', 'briefing preparation', () => { go('briefings'); setTimeout(() => ACT.briefNew(), 60); });
+  add('Debriefs', 'Page', 'debriefing tem ksa competences canavia', page('debriefs'));
+  add('New debrief', 'Debriefs', 'debriefing nouveau', () => { ui.viewDebrief = null; go('debriefs'); setTimeout(() => ACT.newDebrief(), 60); });
+  for (const [id, c] of Object.entries(FC_SITES)) {
+    add(`Forecasts ${c.ad}`, c.client, 'previsions vfr outlook 7 days semaine solo circuits tours de piste missions night nuit', page('previsions', () => { ui.fcSite = id; ui.fcMode = 'vfr'; }));
+    add(`IFR outlook ${c.ad}`, c.client, 'ifr alternate degagement minima nco', page('previsions', () => { ui.fcSite = id; ui.fcMode = 'ifr'; }));
+  }
+  const TOOLS = [['heures', 'Hours', 'calculator calcul heures bloc compteur engine meter'], ['light', 'Red light', 'lampe rouge nuit night'],
+    ['dl', 'Expiries', 'echeances licence medical deadlines validite'], ['reval', 'Revalidation', 'prorogation renouvellement fi sep'],
+    ['wb', 'W&B', 'masse et centrage weight balance centrage'], ['perf', 'Performance', 'takeoff landing distance decollage atterrissage'],
+    ['ac', 'Aircraft', 'avions profils foreflight tas fuel conso'], ['adsb', 'ADS-B', 'trafic traffic live radar flightradar'],
+    ['exam', 'Examen PPL', 'fe test 15formexa skill test examinateur']];
+  for (const [id, t, k] of TOOLS) add(t, 'Tool', k, tool(id));
+  for (const a of S.acPerf || []) add(a.type, 'Aircraft', a.fleet, tool('ac'));
+  const SECS = [['agenda', 'Sync and calendar', 'google drive sync synchronisation oauth client id'], ['billing', 'Billing', 'clients tarifs rates blocs tva vat'],
+    ['weather', 'Weather and minima', 'checkwx key cle minima stations'], ['notify', 'Notifications', 'ntfy'], ['links', 'Links', 'liens raccourcis'],
+    ['debrief', 'Debrief settings', 'checklist cloture'], ['data', 'Data and backup', 'export import json sauvegarde reset']];
+  add('Settings', 'Page', 'reglages parametres', page('reglages'));
+  for (const [id, t, k] of SECS) add(t, 'Settings', k, sec(id));
+  for (const c of S.clients || []) add(c.name, 'Client settings', 'billing facturation tarif', () => { ui.open.add('billing'); sec('client-' + c.id)(); });
+  for (const st of S.wx.stations || []) add(st, 'METAR / TAF', 'weather meteo', () => { ui.open.add('wx-' + st); go('meteo'); });
+  for (const l of S.links || []) add(l.name, 'Link', l.url, () => window.open(l.url, '_blank', 'noopener'));
+  add('Sync now', 'Action', 'google drive calendar synchroniser', () => ACT.syncNow());
+  add('Refresh weather', 'Action', 'metar taf actualiser', () => { go('meteo'); ACT.wxRefresh(); });
+  return out;
+}
+function searchFind(q, list) {
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return list.slice(0, 12);
+  return list.map(x => {
+    let sc = 0;
+    for (const w of words) { const i = x.k.indexOf(w); if (i < 0) return null; sc += (i === 0 ? 3 : /\s/.test(x.k[i - 1]) ? 2 : 1) + (norm(x.t).includes(w) ? 3 : 0); }
+    return [sc, x];
+  }).filter(Boolean).sort((a, b) => b[0] - a[0]).slice(0, 14).map(a => a[1]);
+}
+const pal = {el: null, list: [], hits: [], i: 0};
+function searchOpen() {
+  if (pal.el) return;
+  pal.list = searchIndex(); pal.i = 0;
+  const el = pal.el = document.createElement('div');
+  el.className = 'pal';
+  el.innerHTML = `<div class="pal-box" role="dialog" aria-label="Search"><input type="search" placeholder="Search tools, settings, links…" autocomplete="off" spellcheck="false" aria-label="Search"><div class="pal-list" role="listbox"></div></div>`;
+  document.body.appendChild(el);
+  const inp = el.querySelector('input'), box = el.querySelector('.pal-list');
+  const draw = () => {
+    pal.hits = searchFind(inp.value, pal.list); pal.i = Math.min(pal.i, Math.max(0, pal.hits.length - 1));
+    box.innerHTML = pal.hits.length ? pal.hits.map((x, i) => `<button class="pal-it${i === pal.i ? ' on' : ''}" data-i="${i}" role="option"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></button>`).join('') : '<div class="pal-empty">Nothing found</div>';
+  };
+  const pick = i => { const x = pal.hits[i]; searchClose(); if (x) x.run(); };
+  inp.addEventListener('input', () => { pal.i = 0; draw(); });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); pal.i = (pal.i + (e.key === 'ArrowDown' ? 1 : -1) + pal.hits.length) % Math.max(1, pal.hits.length); draw(); box.querySelector('.on')?.scrollIntoView({block: 'nearest'}); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(pal.i); }
+    else if (e.key === 'Escape') searchClose();
+  });
+  box.addEventListener('click', e => { const b = e.target.closest('.pal-it'); if (b) pick(+b.dataset.i); });
+  el.addEventListener('click', e => { if (e.target === el) searchClose(); });
+  draw(); inp.focus();
+}
+function searchClose() { if (pal.el) { pal.el.remove(); pal.el = null; } }
+
 const VIEWS = {accueil: viewHome, vols: viewFlights, factu: viewBilling, briefings: viewBriefings, debriefs: viewDebriefs, meteo: viewWeather, previsions: viewPrevisions, tools: viewTools, reglages: viewSettings};
 const HIDDEN_VIEWS = ['vols', 'debriefs']; // hidden for now, kept for later
 function current() {
@@ -3245,6 +3335,7 @@ const ACT = {
   redOff() { redOff(); },
   pickMonth(ym) { ui.month = ym; render(); window.scrollTo(0, 0); },
   olRefresh(site) { apiForceUntil = Date.now() + 20000; ol.error[site] = ''; loadOutlook(site); loadWeek(site); },
+  searchOpen() { searchOpen(); },
   olPick(i) { ol.day = +i; ol.error = {}; render(); },
   adsbReg(r) { ui.adsbReg = r || ''; render(); },
   async olTest() {
@@ -3537,6 +3628,8 @@ document.addEventListener('change', e => {
 });
 
 document.addEventListener('keydown', e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+  if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) { e.preventDefault(); searchOpen(); return; }
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ci2 != null) { e.preventDefault(); e.target.dispatchEvent(new Event('change', {bubbles: true})); calcNext(e.target); }
 });
 
