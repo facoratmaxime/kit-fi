@@ -51,7 +51,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 </div>
 <script>
   // Release info: bumped by scripts/release.sh on every deploy (version + production date)
-  var APP = {v: 76, date: '2026-12-14'};
+  var APP = {v: 77, date: '2026-12-14'};
   var appVer = function () { return 'v' + APP.v + ' · ' + new Date(APP.date + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
   document.getElementById('spVer').textContent = appVer();
   // Start-up animation: the dashed circuit spins in, the plane climbs into place, then the screen fades into the app (once per launch, skipped with reduced motion)
@@ -226,6 +226,10 @@ details.wx[open]>summary .wxs-v{white-space:normal}
 .site{border-top:1px solid var(--line);padding:12px 0}.site:first-of-type{border-top:0}
 .site .pct{font-size:clamp(28px,8vw,40px);font-weight:800;line-height:1;white-space:nowrap}
 .verdict{display:inline-block;font-size:12px;font-weight:800;padding:3px 8px;border-radius:6px;color:#fff}
+.adsb{margin:8px 0 12px;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);background:var(--line)}
+.adsb iframe{display:block;width:100%;height:calc(100vh - 330px);min-height:360px;border:0}
+.fchips{display:flex;flex-wrap:wrap;gap:6px}.fchip{min-height:36px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:none;color:inherit;font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.fchip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .wk-row{display:grid;grid-template-columns:62px 24px minmax(0,1fr) auto;align-items:center;gap:6px;width:100%;min-height:44px;padding:6px 8px;margin:0;border:0;border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .wk-row+.wk-row{border-top:1px solid var(--line);border-radius:0}
 .wk-row.on{background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:10px}
@@ -1978,12 +1982,43 @@ function viewIfr(site) {
 // ---------- Tools: flight time calculator and red night light ----------
 function viewTools() {
   const t = ui.tool;
-  const TOOLS = [['heures', 'Hours'], ['light', 'Red light'], ['dl', 'Expiries'], ['reval', 'Revalidation'], ['wb', 'W&B'], ['perf', 'Performance'], ['ac', 'Aircraft'], ['exam', 'Examen PPL']];
-  const views = {heures: viewCalc, light: viewLight, dl: viewDeadlines, reval: viewReval, wb: viewWB, perf: viewPerf, ac: viewAircraft, exam: viewExam};
+  const TOOLS = [['heures', 'Hours'], ['light', 'Red light'], ['dl', 'Expiries'], ['reval', 'Revalidation'], ['wb', 'W&B'], ['perf', 'Performance'], ['ac', 'Aircraft'], ['adsb', 'ADS-B'], ['exam', 'Examen PPL']];
+  const views = {heures: viewCalc, light: viewLight, dl: viewDeadlines, reval: viewReval, wb: viewWB, perf: viewPerf, ac: viewAircraft, adsb: viewAdsb, exam: viewExam};
   return `<div class="seg toolseg" role="radiogroup" aria-label="Tool">
       ${TOOLS.map(([v, l]) => `<label><input type="radio" name="tool" value="${v}"${t === v ? ' checked' : ''}><span>${l}${v === 'dl' && dlUrgent() ? ' •' : ''}</span></label>`).join('')}
     </div>
     ${(views[t] || viewCalc)()}`;
+}
+
+// ---------- ADS-B live traffic ----------
+// The free ADS-B networks (adsb.fi, adsb.lol) send no CORS headers, so their data can't be read by the app;
+// their tar1090 maps can be embedded though. Community receivers: low-level GA traffic may be missing.
+const ADSB_PROV = {fi: {name: 'adsb.fi', url: 'https://globe.adsb.fi/'}, lol: {name: 'adsb.lol', url: 'https://adsb.lol/'}};
+function adsbFleet(site) {
+  const re = new RegExp('^' + FC_SITES[site].client, 'i'), out = [];
+  for (const a of S.acPerf || []) if (re.test(a.fleet || '')) for (const r of (a.fleet.match(/[A-Z]{1,2}-[A-Z0-9]{3,5}/g) || [])) if (!out.includes(r)) out.push(r);
+  return out;
+}
+function adsbSrc(site, reg) {
+  const c = FC_SITES[site], prov = ADSB_PROV[ui.adsbProv] || ADSB_PROV.fi;
+  const q = `lat=${c.lat}&lon=${c.lon}&zoom=${ui.adsbZoom || 10}&SiteLat=${c.lat}&SiteLon=${c.lon}&enableLabels&extendedLabels=1&hideSidebar` + (reg ? `&reg=${encodeURIComponent(reg)}` : '');
+  return prov.url + '?' + q;
+}
+function viewAdsb() {
+  if (ui.adsbProv == null) { try { ui.adsbProv = localStorage.getItem('kitfi.adsbprov') || 'fi'; } catch (e) { ui.adsbProv = 'fi'; } }
+  const site = ui.adsbSite || ui.fcSite || 'astonfly', fleet = adsbFleet(site), prov = ADSB_PROV[ui.adsbProv] || ADSB_PROV.fi;
+  const src = adsbSrc(site, ui.adsbReg);
+  return `<div class="top"><h2>ADS-B traffic</h2><a class="btn" href="${esc(src)}" target="_blank" rel="noopener">Full screen ↗</a></div>
+  <div class="seg" style="grid-template-columns:repeat(${Object.keys(FC_SITES).length},1fr);margin:6px 0" role="radiogroup" aria-label="Base">
+    ${Object.entries(FC_SITES).map(([id, x]) => `<label><input type="radio" name="adsbsite" value="${id}"${id === site ? ' checked' : ''}><span>${esc(x.client)} · ${esc(x.ad)}</span></label>`).join('')}
+  </div>
+  <div class="adsb"><iframe src="${esc(src)}" title="ADS-B traffic around ${esc(FC_SITES[site].ad)}" loading="lazy" referrerpolicy="no-referrer" allow="fullscreen"></iframe></div>
+  ${fleet.length ? `<div class="card"><h3 style="margin:0 0 4px">Fleet</h3><p class="muted" style="margin:0 0 8px">Tap a registration to select it on the map, when it’s airborne and received.</p>
+    <div class="fchips">${[['', 'All traffic'], ...fleet.map(r => [r, r])].map(([v, l]) => `<button class="fchip${(ui.adsbReg || '') === v ? ' on' : ''}" data-act="adsbReg" data-id="${esc(v)}">${esc(l)}</button>`).join('')}</div></div>` : ''}
+  <div class="card"><label for="adsb_prov">Data source</label>
+    <select id="adsb_prov">${Object.entries(ADSB_PROV).map(([k, x]) => `<option value="${k}"${prov === x ? ' selected' : ''}>${x.name}</option>`).join('')}</select>
+    ${info(`<p>Live map from the ${esc(prov.name)} community network (ADS-B and MLAT, no filtering), centred on ${esc(FC_SITES[site].ad)} (black dot). Coverage depends on volunteer receivers: low-level traffic in the circuit may drop out, and aircraft with Mode S only (no ADS-B out) appear only where MLAT works. For information only, never for separation.</p>`)}
+  </div>`;
 }
 
 // Planning performance profiles, laid out like ForeFlight's profile screen
@@ -3211,6 +3246,7 @@ const ACT = {
   pickMonth(ym) { ui.month = ym; render(); window.scrollTo(0, 0); },
   olRefresh(site) { apiForceUntil = Date.now() + 20000; ol.error[site] = ''; loadOutlook(site); loadWeek(site); },
   olPick(i) { ol.day = +i; ol.error = {}; render(); },
+  adsbReg(r) { ui.adsbReg = r || ''; render(); },
   async olTest() {
     if (!S.ast.topic) { toast('Set the ntfy topic first'); return; }
     try {
@@ -3462,6 +3498,8 @@ document.addEventListener('change', e => {
     const d = S.deadlines.find(x => x.id === t.dataset.dl);
     if (d) { d[t.dataset.k] = t.value.trim(); save(); if (t.dataset.k === 'date') { render(); updateToolsBadge(); } }
   }
+  if (t.name === 'adsbsite') { ui.adsbSite = t.value; ui.adsbReg = ''; render(); }
+  if (t.id === 'adsb_prov') { ui.adsbProv = t.value; try { localStorage.setItem('kitfi.adsbprov', t.value); } catch (e) {} render(); }
   if (t.name === 'fcmode') { ui.fcMode = t.value; if (t.value === 'ifr' && ol.day > 2) ol.day = 2; try { localStorage.setItem('kitfi.fcmode', t.value); } catch (e) {} render(); }
   if (t.id === 'ifr_dest') { S.ifr[ui.fcSite].dest = t.value; ifrState.error[ui.fcSite] = ''; save(); render(); }
   if (t.dataset.ik) {
