@@ -51,7 +51,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 </div>
 <script>
   // Release info: bumped by scripts/release.sh on every deploy (version + production date)
-  var APP = {v: 80, date: '2026-12-14'};
+  var APP = {v: 81, date: '2026-12-14'};
   var appVer = function () { return 'v' + APP.v + ' · ' + new Date(APP.date + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
   document.getElementById('spVer').textContent = appVer();
   // Start-up animation: the dashed circuit spins in, the plane climbs into place, then the screen fades into the app (once per launch, skipped with reduced motion)
@@ -2760,7 +2760,7 @@ function recencyCard() {
       return `<div class="rv"><span class="rvs ${c}">${c === 'ok' ? '✓' : c === 'ko' ? '!' : '•'}</span><span><b>${esc(r.k)}</b> · ${r.n} landing${r.n !== 1 ? 's' : ''} in 90 days</span><b class="right nowrap">${esc(t)}</b></div>
         ${R.ir ? '' : `<div class="rv"><span class="rvs ${cn}">${cn === 'ok' ? '✓' : cn === 'ko' ? '!' : '•'}</span><span>${esc(r.k)} at night · ${r.nn}</span><b class="right nowrap">${esc(tn)}</b></div>`}`; }).join('')}
     <p class="muted" style="margin:6px 0 0">${R.ir ? `Night landing not required: IR(A) valid until ${esc(fmtDate(R.ir))}.` : 'No valid IR(A) in Expiries: 1 night landing required to carry passengers at night.'}</p>
-    ${info('<p>FCL.060(b)(1) : pour transporter des passagers, 3 décollages et 3 atterrissages dans les 90 jours précédents en tant que pilote aux commandes, sur un aéronef de même type ou classe (ou FFS). FCL.060(b)(2) : sans IR, au moins 1 de nuit pour transporter des passagers de nuit. Classes et types d’après MyFlightBook (ASEL = SEP, AMEL = MEP, type entre parenthèses), décollages comptés comme les atterrissages, touch-and-go inclus.</p><p>Attention : en instruction, ne comptent que les atterrissages que tu as faits toi-même aux commandes. Si MyFlightBook enregistre aussi ceux de tes élèves, le compte est optimiste.</p>', true)}
+    ${info('<p>FCL.060(b)(1) : pour transporter des passagers, 3 décollages et 3 atterrissages dans les 90 jours précédents en tant que pilote aux commandes, sur un aéronef de même type ou classe (ou FFS). FCL.060(b)(2) : sans IR, au moins 1 de nuit pour transporter des passagers de nuit. Classes et types d’après MyFlightBook (ASEL = SEP, AMEL = MEP, type entre parenthèses), décollages comptés comme les atterrissages, touch-and-go inclus.</p><p>FCL.060(b)(1) ne précise pas qui doit être aux commandes : les atterrissages de tes élèves, faits sous ta responsabilité de PIC, sont comptés. En revanche FCL.060(b)(2)(i) demande l’atterrissage de nuit « en tant que pilote aux commandes » : sans IR, assure-toi d’en avoir fait un toi-même. Interprétation à confirmer avec ton autorité en cas de doute.</p>', true)}
   </div>`;
 }
 
