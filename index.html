@@ -46,9 +46,14 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
   </svg>
   <div class="sp-t">Flight Instructor <b>tools</b></div>
   <div class="sp-by">made by Facorat Company</div>
+  <div class="sp-v" id="spVer"></div>
 </div>
 </div>
 <script>
+  // Release info: bumped by scripts/release.sh on every deploy (version + production date)
+  var APP = {v: 73, date: '2026-12-14'};
+  var appVer = function () { return 'v' + APP.v + ' · ' + new Date(APP.date + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
+  document.getElementById('spVer').textContent = appVer();
   // Start-up animation: the dashed circuit spins in, the plane climbs into place, then the screen fades into the app (once per launch, skipped with reduced motion)
   (function () {
     var el = document.getElementById('splash');
@@ -68,6 +73,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 #splash .sp-plane{animation:spFly .85s .3s cubic-bezier(.2,.7,.2,1) both}
 #splash .sp-by{margin-top:-8px;color:rgba(255,255,255,.75);font:400 12px/1.2 Inter,system-ui,sans-serif;letter-spacing:.08em;animation:spTxt .5s .9s ease-out both}
 #splash .sp-t{color:#fff;font:300 19px/1.2 Inter,system-ui,sans-serif;letter-spacing:.04em;animation:spTxt .5s .7s ease-out both}
+#splash .sp-v{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));color:rgba(255,255,255,.6);font:400 11px/1.2 Inter,system-ui,sans-serif;letter-spacing:.06em;animation:spTxt .5s .9s ease-out both}
 #splash .sp-t b{color:#ffbd59;font-weight:600}
 @keyframes spRing{from{transform:rotate(-120deg) scale(.6);opacity:0}to{transform:none;opacity:.9}}
 @keyframes spFade{from{opacity:0}to{opacity:1}}
@@ -3006,7 +3012,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v72</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · ${appVer()}</p>`;
 }
 
 
