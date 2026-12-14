@@ -4,6 +4,8 @@
   const MODELS = ['meteofrance_seamless', 'icon_seamless', 'ecmwf_ifs025', 'gfs_seamless'];
   const VARS = 'temperature_2m,dew_point_2m,cloud_cover_low,visibility,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code';
   const HOUR = 3600e3;
+  // Days fetched per model: the same request serves the day detail and the 7-day view (Météo-France stops after ~4 days)
+  const DAYS = 8;
 
   // WMO weather codes that rule out a VFR training flight
   const BAD_CODES = {
@@ -69,7 +71,7 @@
   // ---------- Forecast ----------
   async function fetchModel(lat, lon, model, fetchFn) {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=${VARS}` +
-      `&models=${model}&wind_speed_unit=kn&timezone=GMT&forecast_days=4`;
+      `&models=${model}&wind_speed_unit=kn&timezone=GMT&forecast_days=${DAYS}`;
     const r = await fetchFn(url);
     if (!r.ok) throw new Error(`${model} ${r.status}`);
     const j = await r.json();
@@ -222,6 +224,30 @@
     return {date, periods, solo: soloRes, circuit: circ, missions: miss, models: ok.map(m => m.model)};
   }
 
+  // 7-day view: VFR chance per period for each day (models vote while in range: Météo-France ~4 days,
+  // ICON ~7, ECMWF and GFS beyond), plus a daily weather summary from Open-Meteo's best model for the place.
+  async function weekOutlook({lat, lon, tz, kinds, min, days = 7, fetchFn}) {
+    const sumUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+      `&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,precipitation_sum` +
+      `&wind_speed_unit=kn&timezone=${encodeURIComponent(tz)}&forecast_days=${DAYS}`;
+    const [res, sum] = await Promise.all([
+      Promise.allSettled(MODELS.map(m => fetchModel(lat, lon, m, fetchFn))),
+      fetchFn(sumUrl).then(r => (r.ok ? r.json() : null)).catch(() => null)
+    ]);
+    const ok = res.filter(x => x.status === 'fulfilled').map(x => x.value);
+    if (!ok.length) throw new Error('No weather model available');
+    const d = sum && sum.daily, today = localDate(Date.now(), tz), out = [];
+    for (let k = 0; k < days; k++) {
+      const date = addDays(today, k), i = d && Array.isArray(d.time) ? d.time.indexOf(date) : -1;
+      const periods = periodsFor({lat, lon, tz, date, kinds, min}).map(p => evaluate(ok, p))
+        .map(p => ({id: p.id, label: p.label, p: p.p, n: Math.max(0, ...p.hours.map(h => h.n))}));
+      const v = key => (i >= 0 && d[key] ? d[key][i] : null);
+      out.push({date, periods, wx: i < 0 ? null : {code: v('weather_code'), tmax: v('temperature_2m_max'), tmin: v('temperature_2m_min'),
+        wind: v('wind_speed_10m_max'), gust: v('wind_gusts_10m_max'), dir: v('wind_direction_10m_dominant'), rain: v('precipitation_sum')}});
+    }
+    return {days: out, models: ok.map(m => m.model)};
+  }
+
   // ---------- IFR planning (Part-NCO) ----------
   // Several points in one request per model (Open-Meteo accepts comma-separated coordinates)
   async function fetchPoints(points, model, fetchFn) {
@@ -340,5 +366,5 @@
 
   const verdict = p => (p == null ? 'No data' : p >= 70 ? 'Favourable' : p >= 40 ? 'Uncertain' : 'Unfavourable');
 
-  g.FIT_FORECAST = {dayOutlook, ifrOutlook, periodsFor, civilTwilight, sunriseSunset, crosswind, verdict, localDate, localHm, addDays, MODELS, SERA_NIGHT};
+  g.FIT_FORECAST = {dayOutlook, weekOutlook, ifrOutlook, periodsFor, civilTwilight, sunriseSunset, crosswind, verdict, localDate, localHm, addDays, MODELS, SERA_NIGHT};
 })(globalThis);

@@ -51,7 +51,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 </div>
 <script>
   // Release info: bumped by scripts/release.sh on every deploy (version + production date)
-  var APP = {v: 73, date: '2026-12-14'};
+  var APP = {v: 74, date: '2026-12-14'};
   var appVer = function () { return 'v' + APP.v + ' · ' + new Date(APP.date + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
   document.getElementById('spVer').textContent = appVer();
   // Start-up animation: the dashed circuit spins in, the plane climbs into place, then the screen fades into the app (once per launch, skipped with reduced motion)
@@ -196,6 +196,12 @@ details.wx[open]>summary .wxs-v{white-space:normal}
 .site{border-top:1px solid var(--line);padding:12px 0}.site:first-of-type{border-top:0}
 .site .pct{font-size:clamp(28px,8vw,40px);font-weight:800;line-height:1;white-space:nowrap}
 .verdict{display:inline-block;font-size:12px;font-weight:800;padding:3px 8px;border-radius:6px;color:#fff}
+.wk-row{display:grid;grid-template-columns:62px 24px minmax(0,1fr) auto;align-items:center;gap:6px;width:100%;min-height:44px;padding:6px 8px;margin:0;border:0;border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.wk-row+.wk-row{border-top:1px solid var(--line);border-radius:0}
+.wk-row.on{background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:10px}
+.wk-d{font-size:14px}.wk-i{font-size:17px;text-align:center}.wk-w{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-p{display:flex;gap:3px}.wk-p i{font-style:normal;font-size:11px;color:#fff;border-radius:6px;padding:3px 5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (max-width:420px){.wk-row{grid-template-columns:52px 22px minmax(0,1fr)}.wk-p{grid-column:1/-1}}
 .v-ok{background:#1f8a4c}.v-mid{background:#b26a00}.v-ko{background:#c62828}.v-na{background:#6b7480}
 .tl{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:8px 0 2px}.tl i{height:14px;border-radius:3px;display:block}
 .tl .g{background:#1f8a4c}.tl .a{background:#e0a100}.tl .r{background:#c62828}.tl .n{background:var(--line)}
@@ -225,7 +231,7 @@ ul.fx{margin:6px 0 0;padding-left:18px;font-size:14px}ul.fx li{margin:2px 0}
 .chip button{min-height:32px;padding:2px 10px;border:0;background:none;color:var(--mute)}
 </style>
 
-<script src="forecast.js?v=31"></script>
+<script src="forecast.js?v=32"></script>
 <script>
 {
 // ---------- Constants ----------
@@ -1761,6 +1767,61 @@ function circuitCard(r, site) {
   </div>`;
 }
 
+// ---------- 7-day view ----------
+const WEEKKEY = 'kitfi.week';
+let weekCache = {};
+try { weekCache = JSON.parse(localStorage.getItem(WEEKKEY)) || {}; } catch (e) {}
+const wk = {busy: {}, error: {}};
+const weekKey = site => `${FIT_FORECAST.localDate(Date.now(), FC_SITES[site].tz)}|${S.wx.min.vis}|${S.wx.min.ceil}|${S.wx.min.gust}`;
+async function loadWeek(site) {
+  if (wk.busy[site] || !FIT_FORECAST.weekOutlook) return;
+  const cfg = FC_SITES[site];
+  wk.busy[site] = true; wk.error[site] = '';
+  const key = weekKey(site);
+  try {
+    const tf = trackedFetch();
+    const r = await FIT_FORECAST.weekOutlook({lat: cfg.lat, lon: cfg.lon, tz: cfg.tz, kinds: cfg.kinds, min: S.wx.min, fetchFn: tf.fn});
+    weekCache[site] = {t: tf.dataTime(), checked: Date.now(), key, r};
+    try { localStorage.setItem(WEEKKEY, JSON.stringify(weekCache)); } catch (e) {}
+  } catch (e) { wk.error[site] = e.message === 'Failed to fetch' ? 'Offline' : e.message; }
+  wk.busy[site] = false;
+  if (current() === 'previsions' && ui.fcSite === site) render();
+}
+// WMO weather code → symbol and short text
+function wmo(c) {
+  if (c == null) return ['·', ''];
+  if (c === 0) return ['☀️', 'clear'];
+  if (c <= 2) return ['🌤️', 'partly cloudy'];
+  if (c === 3) return ['☁️', 'overcast'];
+  if (c === 45 || c === 48) return ['🌫️', 'fog'];
+  if (c >= 51 && c <= 57) return ['🌦️', 'drizzle'];
+  if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return ['🌧️', c >= 80 ? 'showers' : 'rain'];
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return ['🌨️', 'snow'];
+  if (c >= 95) return ['⛈️', 'thunderstorm'];
+  return ['☁️', ''];
+}
+function weekCard(site) {
+  const c = weekCache[site] && weekCache[site].key === weekKey(site) ? weekCache[site] : null;
+  if (!c) return `<div class="card muted" style="margin-top:12px">${wk.busy[site] ? 'Computing the 7-day view…' : wk.error[site] ? esc(wk.error[site]) : 'No 7-day view yet.'}</div>`;
+  const short = {morning: 'AM', afternoon: 'PM', night: 'Night'};
+  const cls = p => (p == null ? 'v-na' : p >= 70 ? 'v-ok' : p >= 40 ? 'v-mid' : 'v-ko');
+  const r3 = v => (v == null ? '—' : String(Math.round(v / 10) * 10).padStart(3, '0'));
+  return `<div class="card wk" style="margin-top:12px">
+    <h3 style="margin:0 0 6px">Next 7 days</h3>
+    ${c.r.days.map((d, i) => {
+      const w = d.wx, [ic, tx] = wmo(w && w.code);
+      const day = new Date(d.date + 'T12:00:00Z').toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', timeZone: 'UTC'});
+      const n = Math.max(0, ...d.periods.map(p => p.n));
+      return `<button class="wk-row${i === ol.day ? ' on' : ''}" data-act="olPick" data-id="${i}" aria-pressed="${i === ol.day}">
+        <b class="wk-d">${i === 0 ? 'Today' : esc(day)}</b><span class="wk-i" title="${esc(tx)}">${ic}</span>
+        <span class="wk-w">${w ? `${Math.round(w.tmin)}–${Math.round(w.tmax)}° · ${r3(w.dir)}/${Math.round(w.wind)}${w.gust > w.wind + 5 ? 'G' + Math.round(w.gust) : ''} kt${w.rain >= 0.5 ? ` · ${dec(Math.round(w.rain * 10) / 10)} mm` : ''}` : ''}${n && n < 4 ? ` <span title="weather models in range">· ${n}/4</span>` : ''}</span>
+        <span class="wk-p">${d.periods.map(p => `<i class="${cls(p.p)}" title="${esc(p.label)}: ${esc(FIT_FORECAST.verdict(p.p))}">${short[p.id] || ''} ${p.p == null ? '—' : p.p + '%'}</i>`).join('')}</span>
+      </button>`;
+    }).join('')}
+    ${info(`<p>Chance of VFR per period (morning, afternoon, night) with the minima of the Weather tab. Tap a day for the detail below. Météo-France covers about 4 days, ICON about 7, then ECMWF and GFS: “n/4” shows how many models were in range. Temperature, wind (max and gusts) and rain: Open-Meteo best model for ${esc(FC_SITES[site].ad)}. Data ${esc(ago(c.t))}.</p>`)}
+  </div>`;
+}
+
 function periodCard(pr, tz) {
   const p = pr.p, v = FIT_FORECAST.verdict(p), cls = p == null ? 'v-na' : p >= 70 ? 'v-ok' : p >= 40 ? 'v-mid' : 'v-ko';
   const byReason = {};
@@ -1788,12 +1849,12 @@ function viewForecast(site) {
   <div class="seg" style="grid-template-columns:repeat(2,1fr);margin:6px 0" role="radiogroup" aria-label="Flight rules">
     ${[['vfr', 'VFR'], ['ifr', 'IFR']].map(([v, l]) => `<label><input type="radio" name="fcmode" value="${v}"${ui.fcMode === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}
   </div>
-  <div class="seg" style="grid-template-columns:repeat(3,1fr);margin:6px 0 4px" role="radiogroup" aria-label="Day">
+  ${ui.fcMode === 'ifr' ? `<div class="seg" style="grid-template-columns:repeat(3,1fr);margin:6px 0 4px" role="radiogroup" aria-label="Day">
     ${['Today', 'Tomorrow', 'Day after'].map((l, i) => `<label><input type="radio" name="olday" value="${i}"${i === ol.day ? ' checked' : ''}><span>${l}</span></label>`).join('')}
-  </div>
+  </div>` : ''}
 `;
   if (ifr) return head + viewIfr(site);
-  return head + `<p class="muted" style="margin:8px 0 0"><b>${esc(cfg.ad)} ${esc(cfg.name)}</b> · ${esc(dayLabel(fcDate(site)))} · ${tzName}</p>
+  return head + weekCard(site) + `<p class="muted" style="margin:12px 0 0"><b>${esc(cfg.ad)} ${esc(cfg.name)}</b> · ${esc(dayLabel(fcDate(site)))} · ${tzName}</p>
   ${ol.error[site] ? `<p class="warn">${esc(ol.error[site])}</p>` : ''}
   ${c ? `<div class="fcgrid">${(cfg.solo ? soloCard(c.r, cfg) : '') + missionCard(c.r, cfg) + circuitCard(c.r, site) + c.r.periods.map(pr => periodCard(pr, cfg.tz)).join('')}</div>` : `<div class="card muted">${busy ? 'Computing…' : 'No forecast for this day yet.'}</div>`}
   ${info(`<p>Morning: start of civil twilight to 13:00 · afternoon: 13:00 to end of civil twilight · night: end of evening civil twilight to start of morning civil twilight (SERA definition). Green: at least 75% of models in VFR${c ? ` · models used: ${c.r.models.length}/4 · data ${esc(ago(c.t))}${Date.now() - c.t > 3 * 3600e3 ? ' (last offline copy)' : ''}` : ''}.</p><p>Day: minima from the Weather tab (vis ≥ ${dec(S.wx.min.vis)} m, ceiling ≥ ${dec(S.wx.min.ceil)} ft, wind ≤ ${dec(S.wx.min.gust)} kt). Météo-France, ICON, ECMWF and GFS forecasts via Open-Meteo; ceiling estimated from low cloud cover and the temperature / dew point spread. Indicative: confirm with the TAF and the official briefing.</p>`)}
@@ -3038,6 +3099,7 @@ function render() {
   if (v === 'previsions' && ui.fcMode === 'ifr' && window.FIT_FORECAST && FIT_FORECAST.ifrOutlook && !ifrState.busy[fs] && !ifrState.error[fs]
     && (!ifrCache[fs] || ifrCache[fs].key !== ifrKey(fs) || Date.now() - (ifrCache[fs].checked || ifrCache[fs].t) > 3600000)) loadIfr(fs);
   if (v === 'previsions' && window.FIT_FORECAST && FIT_FORECAST.dayOutlook && !ol.busy[fs] && !ol.error[fs] && (!fcCache[fs] || fcCache[fs].key !== fcKey(fs) || Date.now() - (fcCache[fs].checked || fcCache[fs].t) > 3600000)) loadOutlook(fs);
+  if (v === 'previsions' && ui.fcMode !== 'ifr' && window.FIT_FORECAST && FIT_FORECAST.weekOutlook && !wk.busy[fs] && !wk.error[fs] && (!weekCache[fs] || weekCache[fs].key !== weekKey(fs) || Date.now() - weekCache[fs].checked > 3600000)) loadWeek(fs);
   if (v === 'meteo' && S.wx.sortGeo && !geo.busy && (!myPos || Date.now() - myPos.t > 600000)) locate(true);
   // Refresh weather when opening the page with data older than 30 minutes (METAR are issued every 30 min)
   if (v === 'accueil' && window.FIT_FORECAST && FIT_FORECAST.dayOutlook) for (const site of Object.keys(FC_SITES)) if (!homeOl[site] || (!homeOl[site].busy && Date.now() - homeOl[site].at > 30 * 60e3) || homeOl[site].date !== FIT_FORECAST.localDate(Date.now(), FC_SITES[site].tz)) loadHomeOutlook(site);
@@ -3117,7 +3179,8 @@ const ACT = {
   redOn() { redOn(); },
   redOff() { redOff(); },
   pickMonth(ym) { ui.month = ym; render(); window.scrollTo(0, 0); },
-  olRefresh(site) { apiForceUntil = Date.now() + 20000; ol.error[site] = ''; loadOutlook(site); },
+  olRefresh(site) { apiForceUntil = Date.now() + 20000; ol.error[site] = ''; loadOutlook(site); loadWeek(site); },
+  olPick(i) { ol.day = +i; ol.error = {}; render(); },
   async olTest() {
     if (!S.ast.topic) { toast('Set the ntfy topic first'); return; }
     try {
@@ -3369,7 +3432,7 @@ document.addEventListener('change', e => {
     const d = S.deadlines.find(x => x.id === t.dataset.dl);
     if (d) { d[t.dataset.k] = t.value.trim(); save(); if (t.dataset.k === 'date') { render(); updateToolsBadge(); } }
   }
-  if (t.name === 'fcmode') { ui.fcMode = t.value; try { localStorage.setItem('kitfi.fcmode', t.value); } catch (e) {} render(); }
+  if (t.name === 'fcmode') { ui.fcMode = t.value; if (t.value === 'ifr' && ol.day > 2) ol.day = 2; try { localStorage.setItem('kitfi.fcmode', t.value); } catch (e) {} render(); }
   if (t.id === 'ifr_dest') { S.ifr[ui.fcSite].dest = t.value; ifrState.error[ui.fcSite] = ''; save(); render(); }
   if (t.dataset.ik) {
     const a = S.ifr[ui.fcSite].ads[+t.closest('[data-ifr]').dataset.ifr], k = t.dataset.ik;
