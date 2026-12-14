@@ -794,7 +794,9 @@ function flActImport(text) {
     if (!durMin) continue;
     const deps = list(r.departure), arrs = list(r.arrival), legs = deps.length;
     const reg = flReg(r.aircraft), up = (r.lesson || '').toUpperCase(), date = r.date;
-    const solo = /SOLO|-S(-|$)|-SOL-/.test(up);
+    // Solo lessons: "SOLO", a lone "S" segment, or an S suffix on the lesson number (e.g. TNFATP1-B3-20S-…)
+    const seg = up.split('-');
+    const solo = /SOLO/.test(up) || seg.some(x => x === 'S' || x === 'SOL') || /^\d+[A-Z]?S$/.test(seg[2] || '');
     const ext = 'fla:' + r.id;
     const dup = known.has(ext) || flSeen(date, reg, [durMin, air].filter(Boolean));
     const clientId = guessClient(deps[0] || '', arrs[arrs.length - 1] || '', reg, up);
@@ -2991,7 +2993,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v69</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v70</p>`;
 }
 
 
