@@ -51,7 +51,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 </div>
 <script>
   // Release info: bumped by scripts/release.sh on every deploy (version + production date)
-  var APP = {v: 74, date: '2026-12-14'};
+  var APP = {v: 75, date: '2026-12-14'};
   var appVer = function () { return 'v' + APP.v + ' · ' + new Date(APP.date + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
   document.getElementById('spVer').textContent = appVer();
   // Start-up animation: the dashed circuit spins in, the plane climbs into place, then the screen fades into the app (once per launch, skipped with reduced motion)
@@ -59,15 +59,33 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
     var el = document.getElementById('splash');
     var skip = false;
     try { skip = sessionStorage.getItem('kitfi.splash') || matchMedia('(prefers-reduced-motion: reduce)').matches; sessionStorage.setItem('kitfi.splash', '1'); } catch (e) {}
-    if (skip) { el.remove(); return; }
-    setTimeout(function () { el.classList.add('out'); }, 1300);
-    setTimeout(function () { el.remove(); }, 1800);
+    if (skip && sessionStorage.getItem('kitfi.verpop')) { el.remove(); return; }
+    if (skip) el.remove();
+    else { setTimeout(function () { el.classList.add('out'); }, 1300); setTimeout(function () { el.remove(); }, 1800); }
+    // Version pop-up once per launch, after the splash: "Updated" when the version changed since the last launch
+    try { sessionStorage.setItem('kitfi.verpop', '1'); } catch (e) {}
+    var seen = null;
+    try { seen = localStorage.getItem('kitfi.seenVer'); localStorage.setItem('kitfi.seenVer', String(APP.v)); } catch (e) {}
+    setTimeout(function () {
+      var pop = document.createElement('div');
+      pop.className = 'verpop'; pop.setAttribute('role', 'status');
+      pop.innerHTML = (seen && seen !== String(APP.v) ? '<b>Updated</b> · ' : '') + appVer();
+      var hide = function () { pop.classList.add('out'); setTimeout(function () { pop.remove(); }, 600); };
+      pop.onclick = hide;
+      document.body.appendChild(pop);
+      setTimeout(hide, 3500);
+    }, skip ? 300 : 1700);
   })();
 </script>
 
 <style>
 #splash{position:fixed;inset:0;z-index:50;background:#0098b5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .45s ease}
 #splash.out{opacity:0;pointer-events:none}
+.verpop{position:fixed;left:50%;top:calc(46px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;background:#0098b5;color:#fff;padding:8px 16px;border-radius:999px;font:500 13px/1.2 Inter,system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.18);animation:verIn .35s ease-out both;transition:opacity .6s ease,transform .6s ease;cursor:pointer}
+.verpop b{color:#ffbd59;font-weight:600}
+.verpop.out{opacity:0;transform:translate(-50%,-8px)}
+@keyframes verIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){.verpop{animation:none;transition:none}}
 #splash .sp-ring{transform-origin:256px 256px;animation:spRing 1s cubic-bezier(.2,.7,.2,1) both}
 #splash .sp-fi{animation:spFade .5s .15s ease-out both}
 #splash .sp-plane{animation:spFly .85s .3s cubic-bezier(.2,.7,.2,1) both}
