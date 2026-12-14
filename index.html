@@ -51,7 +51,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 </div>
 <script>
   // Release info: bumped by scripts/release.sh on every deploy (version + production date)
-  var APP = {v: 75, date: '2026-12-14'};
+  var APP = {v: 76, date: '2026-12-14'};
   var appVer = function () { return 'v' + APP.v + ' · ' + new Date(APP.date + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
   document.getElementById('spVer').textContent = appVer();
   // Start-up animation: the dashed circuit spins in, the plane climbs into place, then the screen fades into the app (once per launch, skipped with reduced motion)
@@ -69,7 +69,18 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
     setTimeout(function () {
       var pop = document.createElement('div');
       pop.className = 'verpop'; pop.setAttribute('role', 'status');
-      pop.innerHTML = (seen && seen !== String(APP.v) ? '<b>Updated</b> · ' : '') + appVer();
+      // Last Google Drive sync, read straight from the saved state (the app script isn't running yet)
+      var drv = '';
+      try {
+        var at = (JSON.parse(localStorage.getItem('kitfi.v1')) || {}).driveAt;
+        if (at) {
+          var d = new Date(at), hm = d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+          var day = d.toDateString() === new Date().toDateString() ? 'today' : d.toDateString() === new Date(Date.now() - 864e5).toDateString() ? 'yesterday'
+            : d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
+          drv = '<small>Drive synced ' + day + ' ' + hm + '</small>';
+        }
+      } catch (e) {}
+      pop.innerHTML = '<span>' + (seen && seen !== String(APP.v) ? '<b>Updated</b> · ' : '') + appVer() + '</span>' + drv;
       var hide = function () { pop.classList.add('out'); setTimeout(function () { pop.remove(); }, 600); };
       pop.onclick = hide;
       document.body.appendChild(pop);
@@ -81,8 +92,9 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 <style>
 #splash{position:fixed;inset:0;z-index:50;background:#0098b5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .45s ease}
 #splash.out{opacity:0;pointer-events:none}
-.verpop{position:fixed;left:50%;top:calc(46px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;background:#0098b5;color:#fff;padding:8px 16px;border-radius:999px;font:500 13px/1.2 Inter,system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.18);animation:verIn .35s ease-out both;transition:opacity .6s ease,transform .6s ease;cursor:pointer}
+.verpop{position:fixed;left:50%;top:calc(46px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;background:#0098b5;color:#fff;padding:8px 16px;border-radius:18px;font:500 13px/1.2 Inter,system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.18);animation:verIn .35s ease-out both;transition:opacity .6s ease,transform .6s ease;cursor:pointer}
 .verpop b{color:#ffbd59;font-weight:600}
+.verpop span,.verpop small{display:block;text-align:center}.verpop small{margin-top:3px;font-size:11px;font-weight:400;opacity:.8}
 .verpop.out{opacity:0;transform:translate(-50%,-8px)}
 @keyframes verIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){.verpop{animation:none;transition:none}}
