@@ -234,7 +234,7 @@ const ITEMS_STD = ['Knowledge', 'Handling and Automation', 'Procedures', 'Situat
   'Workload Management', 'Problem Solving Decision Making', 'Airmanship'];
 const GRADES = {1: 'Unsatisfactory', 2: 'Below standard', 3: 'Standard', 4: 'Above standard', 5: 'Excellent'};
 const STD_LEVELS = ['Not observed', 'Below standard', 'Standard', 'Above standard'];
-const TYPES = ['SPIC IR', 'UPRT', 'IR', 'VFR', 'Night', 'CRI', 'PPL', 'CPL', 'Revalidation'];
+const TYPES = ['SPIC IR', 'UPRT', 'IR', 'VFR', 'Solo', 'Night', 'CRI', 'PPL', 'CPL', 'Revalidation'];
 // Astonfly: flat amount per flight depending on the block, given VAT included
 // Fleets (Astonfly fleet list 19-04-2024, Canavia and Paris.aero planning screens): used to spot instruction on a client aircraft without an invoice
 const ASTONFLY_FLEET = ['F-GVBV', 'F-HAEC', 'F-HAPD', 'F-HFPH', 'F-HIJI', 'F-HONG', 'F-HUNY', 'F-HOGY', 'F-HLEX', 'F-HEEL', 'F-HINE', 'F-HLAG', 'F-HOLK', 'F-HOOL', 'F-HUEL',
@@ -658,7 +658,7 @@ function viewFlights() {
     html += `<div class="card flight">
       <div><b>${esc(fmtDate(x.date))}</b> · ${esc(clientName(x.clientId))}</div>
       <div class="amt">${eur(a.ht)}</div>
-      <div class="muted">${x.tier ? `<span class="pill">Bloc ${esc(x.tier)}</span>` : ''}${x.type ? `<span class="pill">${esc(x.type)}</span>` : ''}${esc([x.student, x.reg, x.returnLeg && 'retour'].filter(Boolean).join(' · '))}</div>
+      <div class="muted">${x.tier ? `<span class="pill">Block ${esc(x.tier)}</span>` : ''}${x.type ? `<span class="pill">${esc(x.type)}</span>` : ''}${esc([x.student, x.reg, x.returnLeg && 'retour'].filter(Boolean).join(' · '))}</div>
       <div class="muted right nowrap">${hm(x.durMin)}</div>
       <div class="bar" style="grid-column:1/-1;margin-top:6px">
         <button data-act="editFlight" data-id="${esc(x.id)}">Edit</button>
@@ -766,6 +766,47 @@ function guessClient(dep, arr, reg, text) {
   return S.clients[0].id;
 }
 
+// Same flight already saved from the other Flightlogger export: same day and aircraft, duration within 5 min
+function flSeen(date, reg, mins) {
+  const r = String(reg || '').replace(/-/g, '');
+  return S.flights.some(f => f.date === date && String(f.reg || '').replace(/-/g, '') === r && mins.some(m => Math.abs(f.durMin - m) <= 5));
+}
+const flReg = v => { const x = String(v || '').toUpperCase().replace(/\s+/g, ''); return /^[A-Z]-?[A-Z0-9]{4}$/.test(x) && !x.includes('-') ? x[0] + '-' + x.slice(1) : /^(EC|OO|HB|OE)[A-Z0-9]{3}$/.test(x) ? x.slice(0, 2) + '-' + x.slice(2) : x; };
+
+// Flightlogger "activities report" CSV: one row per lesson (legs comma-separated), solo flights included.
+// At Astonfly, supervised student solos are paid like instruction flights.
+function flActImport(text) {
+  const rows = parseCsv(text.replace(/^\uFEFF/, ''));
+  const head = (rows.shift() || []).map(h => h.trim());
+  if (!head.includes('primary_duration') || !head.includes('lesson')) throw new Error('format');
+  const known = new Set(S.flights.map(f => f.ext).filter(Boolean));
+  const out = [];
+  for (const raw of rows) {
+    const r = Object.fromEntries(head.map((h, i) => [h, (raw[i] || '').trim()]));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date)) continue;
+    const list = v => String(v || '').split(',').map(x => x.trim());
+    const units = [list(r.primary_unit), list(r.secondary_unit), list(r.tertiary_unit)];
+    const vals = [list(r.primary_duration), list(r.secondary_duration), list(r.tertiary_duration)];
+    // Block time per leg when given, else the first duration column
+    const sum = k => vals[k].reduce((a, v) => a + hmToMin(v), 0);
+    const bi = units.findIndex(u => u[0] === 'BLOCK'), ai = units.findIndex(u => u[0] === 'AIRBORNE');
+    const durMin = sum(bi >= 0 ? bi : 0), air = ai >= 0 ? sum(ai) : 0;
+    if (!durMin) continue;
+    const deps = list(r.departure), arrs = list(r.arrival), legs = deps.length;
+    const reg = flReg(r.aircraft), up = (r.lesson || '').toUpperCase(), date = r.date;
+    const solo = /SOLO|-S(-|$)|-SOL-/.test(up);
+    const ext = 'fla:' + r.id;
+    const dup = known.has(ext) || flSeen(date, reg, [durMin, air].filter(Boolean));
+    const clientId = guessClient(deps[0] || '', arrs[arrs.length - 1] || '', reg, up);
+    const type = solo ? 'Solo' : /SPIC IR/.test(up) ? 'SPIC IR' : /UPRT/.test(up) ? 'UPRT' : /CPL/.test(up) ? 'CPL' : /-FIN-|NIGHT|NUIT/.test(up) ? 'Night' : 'VFR';
+    out.push({ext, date, off: '', dep: deps[0] || '', arr: arrs[arrs.length - 1] || '', clientId, tier: tierFor(clientId, up), student: r.student, reg, type, durMin,
+      returnLeg: false, note: r.lesson + (legs > 1 ? ` · ${legs} legs` : '') + (solo ? ' · student solo' : ''), dup, sel: !dup,
+      why: dup ? 'Already imported' : solo ? 'Student solo (paid like instruction at Astonfly)' : ''});
+  }
+  out.sort((a, b) => (b.date + b.ext).localeCompare(a.date + a.ext));
+  return {rows: out, month: 'all'};
+}
+
 function flImport(text) {
   const rows = parseCsv(text.replace(/^﻿/, ''));
   const head = (rows.shift() || []).map(h => h.trim());
@@ -793,7 +834,7 @@ function flImport(text) {
     const type = sim ? 'FNPT' : /SPIC IR/.test(up) ? 'SPIC IR' : /UPRT|RECOVERY FROM/.test(up) ? 'UPRT' : /CPL/.test(up) ? 'CPL'
       : (hmToMin(r.night) > 0 || /-FIN-/.test(up)) ? 'Night' : 'VFR';
     const ext = `fl:${date}:${r.off_block}:${reg}`;
-    const dup = known.has(ext);
+    const dup = known.has(ext) || flSeen(date, reg, [durMin]);
     const clientId = guessClient(dep, arr, reg, up);
     out.push({ext, date, off: r.off_block, dep, arr, clientId, tier: tierFor(clientId, up), student, reg, type, durMin,
       returnLeg: false, note: lesson || course, dup, sel: instructing && !excluded && !dup,
@@ -820,7 +861,7 @@ function viewImport() {
   <div class="bar"><button class="pri" data-act="impDo" id="impBtn">${impCountLabel()}</button><button data-act="impAll">Tick / untick all</button></div>
   ${impVisible().map(([r, i]) => `<div class="card imp${r.sel ? '' : ' off'}">
     <label class="chk" style="margin:0"><input type="checkbox" data-ri="${i}" data-k="sel"${r.sel ? ' checked' : ''}${r.dup ? ' disabled' : ''}> <span><b>${esc(fmtDate(r.date))} ${esc(r.off)}</b> · ${hm(r.durMin)} · <span class="pill">${esc(r.type)}</span></span></label>
-    <div class="muted">${esc([r.student, r.reg, r.dep && r.arr ? r.dep + ' → ' + r.arr : '', r.note].filter(Boolean).join(' · '))}${tierFor(r.clientId, r.note) ? ` · <b>Bloc ${tierFor(r.clientId, r.note)}</b>` : ''}</div>
+    <div class="muted">${esc([r.student, r.reg, r.dep && r.arr ? r.dep + ' → ' + r.arr : '', r.note].filter(Boolean).join(' · '))}${tierFor(r.clientId, r.note) ? ` · <b>Block ${tierFor(r.clientId, r.note)}</b>` : ''}</div>
     ${r.why ? `<div class="warn">${esc(r.why)}</div>` : ''}
     <div class="row" style="align-items:center">
       <select data-ri="${i}" data-k="clientId" aria-label="Client">${S.clients.map(c => `<option value="${esc(c.id)}"${c.id === r.clientId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
@@ -873,12 +914,16 @@ function viewLogbookMonth() {
   const ym = ui.month, ix = billIndex();
   const lines = (S.mfb || []).filter(m => m.date.startsWith(ym)).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
   const ids = new Set((S.mfb || []).map(m => m.id));
-  const orphan = S.flights.filter(f => f.date.startsWith(ym) && !(f.mfb && ids.has(f.mfb)));
+  const inMonth = f => f.date.startsWith(ym) && !(f.mfb && ids.has(f.mfb));
+  const orphan = S.flights.filter(f => inMonth(f) && f.type !== 'Solo');
+  // Supervised student solos are billed but never in the instructor's own logbook
+  const solos = S.flights.filter(f => inMonth(f) && f.type === 'Solo');
   if (!(S.mfb || []).length) return '';
   const air = lines.filter(m => !m.sim).reduce((a, m) => a + m.durMin, 0), fi = lines.reduce((a, m) => a + m.fi + m.isim, 0);
   return `<div class="card"><div class="top" style="margin-top:0"><h3>This month’s flights</h3><span class="muted">${lines.length} line${lines.length !== 1 ? 's' : ''} · ${hhmm(air)} flight · ${hhmm(fi)} instruction</span></div>
     ${lines.map(m => lbRow(m, ix[m.id])).join('') || '<p class="muted">No MyFlightBook flights this month.</p>'}
     ${orphan.length ? `<p class="warn" style="margin:10px 0 4px">Billed but missing from MyFlightBook:</p>${orphan.map(f => `<div class="lb"><div><b>${esc(fmtDate(f.date).slice(0, 5))}</b><br><span class="muted" style="font-size:12px">${esc(offOf(f))}</span></div><div class="lbm"><b>${esc(f.reg || '-')}</b> <span class="muted">${esc(f.type || '')} · ${esc(f.student || '')}</span><div><span class="pill bill">${esc(clientName(f.clientId))}${f.tier ? ' · block ' + esc(f.tier) : ''}</span></div></div><div class="right nowrap"><b>${hhmm(f.durMin)}</b></div></div>`).join('')}` : ''}
+    ${solos.length ? `<p class="muted" style="margin:10px 0 4px">Supervised student solos (billed, not in your logbook):</p>${solos.map(f => `<div class="lb"><div><b>${esc(fmtDate(f.date).slice(0, 5))}</b></div><div class="lbm"><b>${esc(f.reg || '-')}</b> <span class="muted">Solo · ${esc(f.student || '')}</span><div><span class="pill bill">${esc(clientName(f.clientId))}${f.tier ? ' · block ' + esc(f.tier) : ''}</span></div></div><div class="right nowrap"><b>${hhmm(f.durMin)}</b></div></div>`).join('')}` : ''}
   </div>`;
 }
 
@@ -2946,7 +2991,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v68</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v69</p>`;
 }
 
 
@@ -3211,6 +3256,7 @@ document.addEventListener('change', e => {
         toast(`MyFlightBook: ${r.n} flight${r.n !== 1 ? 's' : ''} added · ${r.linked} billed flight${r.linked !== 1 ? 's' : ''} matched`);
         return;
       }
+      if (/primary_duration/.test(txt.slice(0, 600))) { ui.imp = flActImport(txt); render(); window.scrollTo(0, 0); return; }
       ui.imp = flImport(txt); storeLogbook(txt); render(); window.scrollTo(0, 0);
     }).catch(() => toast('File not recognised: MyFlightBook or Flightlogger CSV export expected'));
   }
