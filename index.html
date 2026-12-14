@@ -235,7 +235,7 @@ const ITEMS_STD = ['Knowledge', 'Handling and Automation', 'Procedures', 'Situat
 const GRADES = {1: 'Unsatisfactory', 2: 'Below standard', 3: 'Standard', 4: 'Above standard', 5: 'Excellent'};
 const STD_LEVELS = ['Not observed', 'Below standard', 'Standard', 'Above standard'];
 const TYPES = ['SPIC IR', 'UPRT', 'IR', 'VFR', 'Solo', 'Night', 'CRI', 'PPL', 'CPL', 'Revalidation'];
-// Astonfly: flat amount per flight depending on the block, given VAT included
+// Astonfly: amount per hour depending on the block (solo or dual alike), given VAT included
 // Fleets (Astonfly fleet list 19-04-2024, Canavia and Paris.aero planning screens): used to spot instruction on a client aircraft without an invoice
 const ASTONFLY_FLEET = ['F-GVBV', 'F-HAEC', 'F-HAPD', 'F-HFPH', 'F-HIJI', 'F-HONG', 'F-HUNY', 'F-HOGY', 'F-HLEX', 'F-HEEL', 'F-HINE', 'F-HLAG', 'F-HOLK', 'F-HOOL', 'F-HUEL',
   'F-GYGM', 'F-HIDY', 'F-GNTS', 'F-HVES', 'F-HGAF', 'F-HLIN', 'F-HING', 'F-HLIC', 'F-HCLA', 'F-GIPU', 'F-HDAB'];
@@ -252,7 +252,7 @@ const BRIEF_TYPES = {
   P210: {name: 'P2010', flaps: '', vr: 60, vx: 75, vy: 82, vbg: 84}};
 // Aerodromes: elevation, TOSA, runways (designator → heading). GCLB from the ENAIRE VFR guide (June 2025).
 const BRIEF_ADS = {LFPN: {elev: 538, tosa: 1040, rwys: '07L 25R'}, GCLB: {elev: 25, tosa: '', rwys: '07 25'}};
-const ASTONFLY_TIERS = {mode: 'tiers', tierUnit: 'flight', tiers: [{name: 'A', ttc: 80}, {name: 'B', ttc: 100}, {name: 'C', ttc: 120}]};
+const ASTONFLY_TIERS = {mode: 'tiers', tierUnit: 'hour', tiers: [{name: 'A', ttc: 80}, {name: 'B', ttc: 100}, {name: 'C', ttc: 120}]};
 // Template from the Cessna 172S POH (normal category). To check against the aircraft's own POH and weighing report.
 const WB_TEMPLATES = {
   c172s: {name: 'Cessna 172S', mass: 'lb', arm: 'in', fuelUnit: 'gal', fuelDensity: 6, mtow: 2550,
@@ -488,6 +488,8 @@ function migrate(s) {
   }
   { const pa = s.clubs.find(c => c.id === 'parisaero'); if (pa && !pa.km) pa.km = 28; }
   for (const c of s.clients || []) if (!c.fleet) c.fleet = /astonfly/i.test(c.name) ? [...ASTONFLY_FLEET] : /canavia/i.test(c.name) ? [...CANAVIA_FLEET] : [];
+  // Astonfly pays per hour by block, solo or dual alike
+  if (!s.astHour) { for (const c of s.clients || []) if (/astonfly/i.test(c.name) && c.mode === 'tiers') c.tierUnit = 'hour'; s.astHour = 1; }
   if (!s.fleetHdab) { for (const c of s.clients || []) if (/astonfly/i.test(c.name) && Array.isArray(c.fleet) && !c.fleet.includes('F-HDAB')) c.fleet.push('F-HDAB'); s.fleetHdab = 1; }
   if (!s.brief) s.brief = {types: JSON.parse(JSON.stringify(BRIEF_TYPES)), ads: JSON.parse(JSON.stringify(BRIEF_ADS)), gcal: {clientId: '', cals: [], list: [], events: [], t: 0, ok: false}};
   for (const [k, t] of Object.entries(BRIEF_TYPES)) { const u = s.brief.types[k]; if (!u) s.brief.types[k] = {...t}; else if (u.vbg == null) u.vbg = t.vbg; }
@@ -3004,7 +3006,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v71</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v72</p>`;
 }
 
 
