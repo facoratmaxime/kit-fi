@@ -51,7 +51,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 </div>
 <script>
   // Release info: bumped by scripts/release.sh on every deploy (version + production date)
-  var APP = {v: 78, date: '2026-12-14'};
+  var APP = {v: 79, date: '2026-12-14'};
   var appVer = function () { return 'v' + APP.v + ' · ' + new Date(APP.date + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
   document.getElementById('spVer').textContent = appVer();
   // Start-up animation: the dashed circuit spins in, the plane climbs into place, then the screen fades into the app (once per launch, skipped with reduced motion)
@@ -2146,7 +2146,20 @@ function viewDeadlines() {
     <input data-dl="${esc(d.id)}" data-k="note" value="${esc(d.note || '')}" placeholder="Note (e.g. revalidation by AoC, seminar…)" style="margin-top:8px" aria-label="Note">
   </div>`; }).join('')}
   <div class="bar"><button class="pri" data-act="dlAdd">+ Expiry</button></div>
+  ${dlPushCard()}
   <p class="muted">"Calendar (.ics)" creates a file to import into Google Calendar or Apple Calendar: an event on each expiry date and a reminder 60 days before, so your calendar sends you the notifications.</p>`;
+}
+
+// Phone reminders: the GitHub job reads the expiries from a repository secret (never from the public code)
+const dlPayload = () => JSON.stringify(S.deadlines.filter(d => d.date).sort((a, b) => a.date.localeCompare(b.date)).map(d => ({n: d.name, d: d.date})));
+function dlPushCard() {
+  const cur = dlPayload(), synced = S.dlPushed === cur;
+  return `<div class="card"><h3 style="margin:0 0 4px">Phone reminders (ntfy)</h3>
+    <p class="muted" style="margin:0 0 8px">Every morning a GitHub job notifies you at 60, 30, 14, 7 and 1 day(s) before each expiry, then every Monday once expired.</p>
+    <span class="verdict ${S.dlPushed == null ? 'v-na' : synced ? 'v-ok' : 'v-mid'}">${S.dlPushed == null ? 'Not set up yet' : synced ? 'Reminders up to date' : 'Expiries changed: update the secret'}</span>
+    <div class="bar"><button class="pri" data-act="dlPush">Copy for GitHub</button><a class="btn" href="https://github.com/facoratmaxime/kit-fi/settings/secrets/actions" target="_blank" rel="noopener">Open secrets ↗</a></div>
+    ${info(`<p>1. Tap <b>Copy for GitHub</b> (names and dates only). 2. Open the repository secrets and create or edit the secret <b>DEADLINES</b>, paste, save. Same ntfy topic as the forecast notification (secret NTFY_TOPIC). Secrets stay private even though the repository is public. Redo it whenever you change a date: the badge above tells you.</p>`)}
+  </div>`;
 }
 
 function deadlinesIcs() {
@@ -2987,11 +3000,54 @@ async function loadHomeOutlook(site) {
   if (current() === 'accueil') render();
 }
 const pctCls = p => (p == null ? 'v-na' : p >= 70 ? 'v-ok' : p >= 40 ? 'v-mid' : 'v-ko');
+// Month close: from the 1st to the 15th, last month's totals per client until each one is marked invoiced
+function closeCard() {
+  const d = today(), day = +d.slice(8, 10);
+  if (day > 15) return '';
+  const [y, m] = d.split('-').map(Number), ym = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+  const groups = monthData(ym).filter(g => g.t.n), done = (S.closed || {})[ym] || {};
+  if (!groups.length || groups.every(g => done[g.c.id])) return '';
+  const ix = billIndex(), unb = (S.mfb || []).filter(x => x.date.startsWith(ym) && !ix[x.id] && !clubOf(x) && fiOf(x) && fleetClient(x)).length;
+  const lastMfb = (S.mfb || []).reduce((a, x) => (x.date > a ? x.date : a), '');
+  return `<div class="card" style="border:1px solid var(--acc)"><div class="top" style="margin-top:0"><h3>Close ${esc(monthLabel(ym))}</h3><a href="#factu" data-act="closeOpen" data-id="${ym}" class="muted">Open ›</a></div>
+    ${groups.map(g => `<label class="rv" style="cursor:pointer;align-items:center"><input type="checkbox" data-close="${esc(ym)}|${esc(g.c.id)}"${done[g.c.id] ? ' checked' : ''} style="width:20px;height:20px;margin:0"><span>${esc(g.c.name)} · ${g.t.n} flight${g.t.n !== 1 ? 's' : ''}</span><b class="right nowrap">${eur(g.t.ht + g.t.vat)}</b></label>`).join('')}
+    ${unb ? `<p class="warn" style="margin:6px 0 0">${unb} instruction flight${unb !== 1 ? 's' : ''} in MyFlightBook without an invoice.</p>` : ''}
+    ${lastMfb && lastMfb.slice(0, 7) < ym ? '<p class="warn" style="margin:6px 0 0">MyFlightBook not imported for this month yet.</p>' : ''}
+    <p class="muted" style="margin:6px 0 0">Tick each client once invoiced (amounts incl. VAT). Open the month for “Copy for Indy”.</p></div>`;
+}
+
+// Student solo now, from the latest METAR: vis > 5 km, ceiling > circuit + 1,000 ft, crosswind on the mean wind,
+// no fog / thunderstorm / freezing precipitation / CB, within civil dawn → sunset − 1 h; METAR older than 75 min = no verdict
+function soloNow(site) {
+  const cfg = FC_SITES[site];
+  if (!cfg.solo) return null;
+  const m = (wxCache.metar || {})[cfg.ad];
+  if (!m || !m.raw) return null;
+  const raw = m.raw, e = parseElems(raw.split(/\s+/)), w = metarOf(cfg.ad) || {}, rule = soloRule(cfg), why = [];
+  const age = m.obs ? (Date.now() - Date.parse(m.obs)) / 60000 : 999;
+  if (age > 75) return {go: null, why: [`METAR ${Math.round(age / 60)} h old`]};
+  const cavok = /\bCAVOK\b/.test(raw);
+  if (!cavok && e.vis != null && e.vis <= 5000) why.push(`vis ${e.vis} m`);
+  const ceil = ceilingOf(e.clouds), need = rule.circuit + 1000;
+  if (ceil <= need) why.push(`ceiling ${ceil} ft (min ${need + 100})`);
+  if ((e.clouds || []).some(x => x.cb)) why.push('CB/TCU');
+  const bad = (e.wx || []).find(x => /FG|TS|FZ|GR|SN|\+/.test(x));
+  if (bad) why.push(bad);
+  if (w.spd != null) {
+    const x = w.dir == null ? {cross: w.spd > 3 ? w.spd : 0} : FIT_FORECAST.crosswind(w.dir, w.spd, rule.rwys);
+    if (x.cross > rule.xwind) why.push(`crosswind ${Math.round(x.cross)} kt (max ${rule.xwind})`);
+  }
+  const d = FIT_FORECAST.localDate(Date.now(), cfg.tz), tw = FIT_FORECAST.civilTwilight(cfg.lat, cfg.lon, d), ss = FIT_FORECAST.sunriseSunset(cfg.lat, cfg.lon, d).sunset;
+  if (Date.now() < tw.dawn || Date.now() > ss - 3600e3) why.push(`daylight: solo ${FIT_FORECAST.localHm(tw.dawn, cfg.tz)}–${FIT_FORECAST.localHm(ss - 3600e3, cfg.tz)}`);
+  return {go: !why.length, why};
+}
+
 function homeWxLine(site) {
   const cfg = FC_SITES[site], m = (wxCache.metar || {})[cfg.ad], o = homeOl[site];
   const now = Date.now(), per = o && o.r ? o.r.periods.filter(p => p.end > now) : [];
   return `<div class="hw"><div class="top" style="margin:0"><b>${esc(cfg.ad)} <span class="muted" style="font-weight:400">${esc(cfg.client)}</span></b>${m && m.cat ? `<span class="cat ${esc(m.cat)}">${esc(m.cat)}</span>` : ''}</div>
     <div class="mono">${m ? esc(m.raw) : '<span class="muted">No cached METAR</span>'}</div>
+    ${(() => { const g = window.FIT_FORECAST && soloNow(site); return g ? `<div class="hp"><span class="verdict ${g.go == null ? 'v-na' : g.go ? 'v-ok' : 'v-ko'}">Solo now: ${g.go == null ? '—' : g.go ? 'GO' : 'NO GO'}</span>${g.why.length ? `<span class="muted" style="font-size:13px">${esc(g.why.join(' · '))}</span>` : '<span class="muted" style="font-size:13px">METAR within Astonfly solo minima</span>'}</div>` : ''; })()}
     ${per.length ? `<div class="hp">${per.map(p => `<span class="verdict ${pctCls(p.p)}">${esc(p.label)} ${p.p == null ? '—' : p.p + '%'}</span>`).join('')}${o.r.solo && o.r.solo.end > now ? `<span class="verdict ${pctCls(o.r.solo.p)}">Solo ${o.r.solo.p ?? '—'}%</span>` : ''}</div>` : o && o.busy ? '<div class="muted">Forecast in progress…</div>' : ''}
   </div>`;
 }
@@ -3017,6 +3073,7 @@ function viewHome() {
         <div class="lbm"><b>${esc(e.title || 'Untitled')}</b>${e.loc ? `<br><span class="muted">${esc(e.loc)}</span>` : ''}</div><div><span class="pill bill">${esc(ri.label)}</span></div></div>`; }).join('')
       || `<p class="muted">${G.ok ? 'No upcoming flights in the synced calendar.' : 'Connect Google Calendar in Settings to see your upcoming flights.'}</p>`}
   </div>
+  ${closeCard()}
   <div class="card"><div class="top" style="margin-top:0"><h3>Base weather</h3><a href="#previsions" class="muted">Forecasts ›</a></div>
     ${Object.keys(FC_SITES).map(homeWxLine).join('')}
     <p class="muted" style="margin:6px 0 0">${wxCache.t ? 'METARs received ' + esc(ago(wxCache.t)) : 'Add your CheckWX key in Settings for METARs'} · today’s forecast, VFR</p></div>
@@ -3185,6 +3242,8 @@ function searchIndex() {
     ['ac', 'Aircraft', 'avions profils foreflight tas fuel conso'], ['adsb', 'ADS-B', 'trafic traffic live radar flightradar'],
     ['exam', 'Examen PPL', 'fe test 15formexa skill test examinateur']];
   for (const [id, t, k] of TOOLS) add(t, 'Tool', k, tool(id));
+  add('Phone reminders', 'Expiries', 'ntfy notifications rappels github secret deadlines', tool('dl'));
+  add('Close last month', 'Logbook', 'cloture facturation invoice indy mois precedent', () => { const [y, m] = today().split('-').map(Number); ACT.closeOpen(new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7)); });
   for (const a of S.acPerf || []) add(a.type, 'Aircraft', a.fleet, tool('ac'));
   const SECS = [['agenda', 'Sync and calendar', 'google drive sync synchronisation oauth client id'], ['billing', 'Billing', 'clients tarifs rates blocs tva vat'],
     ['weather', 'Weather and minima', 'checkwx key cle minima stations'], ['notify', 'Notifications', 'ntfy'], ['links', 'Links', 'liens raccourcis'],
@@ -3325,6 +3384,8 @@ const ACT = {
       Object.assign(p, j, {id: p.id}); save(); render(); toast('Profile updated');
     } catch (e) { toast('Invalid JSON: stations, envelope, fuel, empty and mtow are required'); }
   },
+  closeOpen(ym) { ui.month = ym; ui.lbView = 'month'; go('factu'); },
+  dlPush() { const p = dlPayload(); copyText(p); S.dlPushed = p; save(); render(); },
   dlAdd() { S.deadlines.push({id: uid(), name: 'New expiry', date: '', note: ''}); save(); render(); },
   dlDel(id) { const d = S.deadlines.find(x => x.id === id); if (!d || !confirm(`Delete "${d.name}"?`)) return; S.deadlines = S.deadlines.filter(x => x.id !== id); save(); render(); },
   dlIcs() {
@@ -3589,6 +3650,7 @@ document.addEventListener('change', e => {
     const d = S.deadlines.find(x => x.id === t.dataset.dl);
     if (d) { d[t.dataset.k] = t.value.trim(); save(); if (t.dataset.k === 'date') { render(); updateToolsBadge(); } }
   }
+  if (t.dataset && t.dataset.close) { const [ym, id] = t.dataset.close.split('|'); S.closed = S.closed || {}; (S.closed[ym] = S.closed[ym] || {})[id] = t.checked; save(); render(); }
   if (t.name === 'adsbsite') { ui.adsbSite = t.value; ui.adsbReg = ''; render(); }
   if (t.id === 'adsb_prov') { ui.adsbProv = t.value; try { localStorage.setItem('kitfi.adsbprov', t.value); } catch (e) {} render(); }
   if (t.name === 'fcmode') { ui.fcMode = t.value; if (t.value === 'ifr' && ol.day > 2) ol.day = 2; try { localStorage.setItem('kitfi.fcmode', t.value); } catch (e) {} render(); }

@@ -1,0 +1,27 @@
+# Every morning: expiry reminders, and on the 1st of the month the "close last month" nudge, sent to the phone via ntfy.
+# 05:40 UTC = 06:40 in winter, 07:40 in summer (Paris).
+name: Rappels (échéances, clôture du mois)
+on:
+  schedule:
+    - cron: '40 5 * * *'
+  workflow_dispatch:
+    inputs:
+      month:
+        description: 'Envoyer aussi le rappel de clôture du mois (test)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/reminders.mjs
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          DEADLINES: ${{ secrets.DEADLINES }}
+          FORCE_MONTH: ${{ github.event_name == 'workflow_dispatch' && inputs.month && '1' || '0' }}
