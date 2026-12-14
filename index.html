@@ -51,7 +51,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 </div>
 <script>
   // Release info: bumped by scripts/release.sh on every deploy (version + production date)
-  var APP = {v: 79, date: '2026-12-14'};
+  var APP = {v: 80, date: '2026-12-14'};
   var appVer = function () { return 'v' + APP.v + ' · ' + new Date(APP.date + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
   document.getElementById('spVer').textContent = appVer();
   // Start-up animation: the dashed circuit spins in, the plane climbs into place, then the screen fades into the app (once per launch, skipped with reduced motion)
@@ -123,6 +123,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{positi
 .clocks .ck b{font-size:15px;font-weight:600;letter-spacing:.02em}
 .clocks .nt{display:inline-flex;align-items:center;gap:2px;opacity:.7;font-size:12px}.clocks .nt svg{width:12px;height:12px}
 .clocks .nt.dark{color:var(--acc);opacity:1;font-weight:700}
+.mini{min-height:30px;padding:4px 10px;font-size:13px;border-radius:999px}
 #searchBtn{position:absolute;left:4px;top:50%;transform:translateY(-50%);min-height:32px;min-width:36px;padding:4px 8px;border:0;background:transparent;color:inherit;opacity:.85;display:flex;align-items:center;justify-content:center}
 .pal{position:fixed;inset:0;z-index:70;background:rgba(10,14,20,.45);display:flex;justify-content:center;align-items:flex-start;padding:calc(10px + env(safe-area-inset-top)) 10px 10px}
 .pal-box{width:100%;max-width:560px;background:var(--card);color:var(--ink);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.3);overflow:hidden;animation:palIn .18s ease-out both}
@@ -2334,7 +2335,7 @@ function mfbImport(text) {
       night: decMin(r.Night), ifr: sim ? 0 : Math.max(decMin(r['IFR Time']), decMin(r.IMC) + decMin(r['Simulated Instrument'])),
       me: /AMEL/.test(cls) && !sim ? durMin : 0, pic: hmOrDec(r['PIC (HH:MM)'], r.PIC), fi: hmOrDec(r['CFI Time (HH:MM)'], r.CFI),
       dual: decMin(r['Dual Received']), isim: decMin(r['Simulator Instructor Time']), ifi: decMin(r['Instructor Time: Instrument']),
-      ld: +r['FS Day Landings'] || 0, ln: +r['FS Night Landings'] || 0, note: (r.Comments || '').split('\n')[0].slice(0, 80)};
+      ld: +r['FS Day Landings'] || 0, ln: +r['FS Night Landings'] || 0, lt: +r.Landings || 0, note: (r.Comments || '').split('\n')[0].slice(0, 80)};
     if (!rec.id || (!durMin && !rec.ld && !rec.ln)) continue;
     if (!by[rec.id]) n++;
     by[rec.id] = rec;
@@ -2729,6 +2730,40 @@ function viewBriefings() {
 }
 const localIso = s => { const d = new Date(s); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 
+// ---------- Recency FCL.060(b): 3 take-offs and landings in the last 90 days per class or type (passengers),
+// 1 of them at night without an IR. Take-offs are counted as landings; MyFlightBook "Landings" includes touch-and-go.
+const recKey = cls => { const t = /\(([^)]+)\)/.exec(cls || ''); return t ? t[1] : /^AMEL/.test(cls) ? 'MEP' : /^ASEL/.test(cls) ? 'SEP' : ''; };
+const addDaysIso = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function recency() {
+  const now = today(), y1 = addDaysIso(now, -365), out = [];
+  const fl = (S.mfb || []).filter(m => !m.sim && recKey(m.cls)).sort((a, b) => b.date.localeCompare(a.date));
+  const keys = [...new Set(fl.filter(m => m.date >= y1).map(m => recKey(m.cls)))];
+  // Date of the n-th most recent landing → valid until that date + 90 days
+  const until = (list, n, cnt) => { let k = 0; for (const m of list) { k += cnt(m); if (k >= n) return addDaysIso(m.date, 90); } return ''; };
+  const lt = m => Math.max(m.lt || 0, m.ld + m.ln);
+  for (const k of keys) {
+    const list = fl.filter(m => recKey(m.cls) === k), from = addDaysIso(now, -90);
+    const last90 = list.filter(m => m.date > from);
+    out.push({k, n: last90.reduce((a, m) => a + lt(m), 0), nn: last90.reduce((a, m) => a + m.ln, 0),
+      day: until(list, 3, lt), night: until(list, 1, m => m.ln), last: list[0] ? list[0].date : ''});
+  }
+  const ir = dlDate(/^IR\(A\)/i);
+  return {rows: out, ir: ir && ir >= now ? ir : ''};
+}
+function recencyCard() {
+  if (!(S.mfb || []).length) return '';
+  const R = recency(), now = today();
+  if (!R.rows.length) return '';
+  const st = d => (!d || d < now ? ['ko', 'lapsed'] : daysTo(d) <= 21 ? ['wait', `until ${fmtDate(d)} (${daysTo(d)} d)`] : ['ok', `until ${fmtDate(d)}`]);
+  return `<div class="card"><h3>Recency for passengers (FCL.060)</h3>
+    ${R.rows.map(r => { const [c, t] = st(r.day), [cn, tn] = st(r.night);
+      return `<div class="rv"><span class="rvs ${c}">${c === 'ok' ? '✓' : c === 'ko' ? '!' : '•'}</span><span><b>${esc(r.k)}</b> · ${r.n} landing${r.n !== 1 ? 's' : ''} in 90 days</span><b class="right nowrap">${esc(t)}</b></div>
+        ${R.ir ? '' : `<div class="rv"><span class="rvs ${cn}">${cn === 'ok' ? '✓' : cn === 'ko' ? '!' : '•'}</span><span>${esc(r.k)} at night · ${r.nn}</span><b class="right nowrap">${esc(tn)}</b></div>`}`; }).join('')}
+    <p class="muted" style="margin:6px 0 0">${R.ir ? `Night landing not required: IR(A) valid until ${esc(fmtDate(R.ir))}.` : 'No valid IR(A) in Expiries: 1 night landing required to carry passengers at night.'}</p>
+    ${info('<p>FCL.060(b)(1) : pour transporter des passagers, 3 décollages et 3 atterrissages dans les 90 jours précédents en tant que pilote aux commandes, sur un aéronef de même type ou classe (ou FFS). FCL.060(b)(2) : sans IR, au moins 1 de nuit pour transporter des passagers de nuit. Classes et types d’après MyFlightBook (ASEL = SEP, AMEL = MEP, type entre parenthèses), décollages comptés comme les atterrissages, touch-and-go inclus.</p><p>Attention : en instruction, ne comptent que les atterrissages que tu as faits toi-même aux commandes. Si MyFlightBook enregistre aussi ceux de tes élèves, le compte est optimiste.</p>', true)}
+  </div>`;
+}
+
 // ---------- Revalidations computed from the MyFlightBook logbook (Part-FCL) ----------
 const dlDate = re => (S.deadlines.find(d => re.test(d.name) && d.date) || {}).date || '';
 const addMonths = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
@@ -2748,7 +2783,7 @@ function viewReval() {
   if (!(S.mfb || []).length) return `<div class="top"><h2>Revalidation</h2></div><div class="card muted">Import your MyFlightBook CSV export in the Logbook tab to work out revalidations.</div>`;
   const now = today(), R = S.reval;
   const dateIn = (v, from, to) => v && v > from && v <= to;
-  let out = `<div class="top"><h2>Revalidation</h2></div><p class="muted" style="margin:4px 0 0">Based on the MyFlightBook logbook up to today and the dates entered in the Expiries tool.</p>`;
+  let out = `<div class="top"><h2>Revalidation</h2></div><p class="muted" style="margin:4px 0 0">Based on the MyFlightBook logbook up to today and the dates entered in the Expiries tool.</p>` + recencyCard();
 
   // SEP: FCL.740.A(b)(1)(ii), validity 24 months
   const sep = dlDate(/SEP/i);
@@ -3042,6 +3077,23 @@ function soloNow(site) {
   return {go: !why.length, why};
 }
 
+// Flight day: for today's flights, VFR chance (and solo chance at Astonfly) at the planned hour from today's outlook,
+// plus shortcuts to the briefing and, once the flight has started, to the block-time calculator
+function evDay(e, ri) {
+  if (ri.exam || isGround(e) || localIso(e.start) !== today()) return '';
+  const site = Object.keys(FC_SITES).find(k => FC_SITES[k].ad === ri.base), o = site && homeOl[site], t = Date.parse(e.start);
+  const at = hours => (hours || []).find(h => t >= h.t && t < h.t + 3600e3);
+  const chips = [];
+  if (o && o.r) {
+    const h = at(o.r.periods.flatMap(p => p.hours));
+    if (h && h.p != null) chips.push(`<span class="verdict ${pctCls(h.p * 100)}">VFR ${Math.round(h.p * 100)}%</span>`);
+    const sh = o.r.solo && at(o.r.solo.hours);
+    if (sh && sh.p != null && site === 'astonfly') chips.push(`<span class="verdict ${pctCls(sh.p * 100)}">Solo ${Math.round(sh.p * 100)}%</span>`);
+  }
+  const started = Date.now() >= t;
+  return `<div class="hp" style="margin-top:6px">${chips.join('')}<button class="mini" data-act="homeBrief" data-id="${esc(e.id)}">Briefing</button>${started ? `<button class="mini" data-act="homeTool" data-id="heures">Hours</button>` : ''}</div>`;
+}
+
 function homeWxLine(site) {
   const cfg = FC_SITES[site], m = (wxCache.metar || {})[cfg.ad], o = homeOl[site];
   const now = Date.now(), per = o && o.r ? o.r.periods.filter(p => p.end > now) : [];
@@ -3054,8 +3106,13 @@ function homeWxLine(site) {
 function viewHome() {
   const G = S.brief.gcal, now = Date.now(), ym = today().slice(0, 7);
   // Next flights from the calendar (activity calendars only)
-  const next = (G.events || []).filter(e => evInfo(e) && Date.parse(e.end || e.start) > now).slice(0, 3);
-  // Deadlines within 90 days
+  // Today's flights all day long (debrief once flown), then the next ones
+  const evs = (G.events || []).filter(e => evInfo(e)), td = today();
+  const todays = evs.filter(e => localIso(e.start) === td);
+  const next = [...todays, ...evs.filter(e => localIso(e.start) > td && Date.parse(e.start) > now).slice(0, Math.max(1, 3 - todays.length))];
+  // Deadlines within 90 days, plus passenger recency about to lapse (classes flown in the last year)
+  const recAlerts = (() => { if (!(S.mfb || []).length) return ''; const R = recency(), t = today();
+    return R.rows.filter(r => r.day && r.day >= addDaysIso(t, -30) && daysTo(r.day) <= 21).map(r => `<div class="rv"><span class="rvs ${r.day < t ? 'ko' : 'wait'}">${r.day < t ? '!' : '•'}</span><span>Passenger recency ${esc(r.k)}</span><b class="right nowrap">${r.day < t ? 'lapsed' : daysTo(r.day) + ' d'}</b></div>`).join(''); })();
   const dls = (S.deadlines || []).filter(d => d.date && daysTo(d.date) <= 90).sort((a, b) => a.date.localeCompare(b.date));
   // This month
   const mt = monthTotals(ym), lb = (S.mfb || []).filter(m => m.date.startsWith(ym) && !m.sim), lbMin = lb.reduce((a, m) => a + m.durMin, 0);
@@ -3067,10 +3124,10 @@ function viewHome() {
   <p class="muted" style="margin:0 0 4px">${esc(new Date().toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'}))}</p>
   <button class="sfield" data-act="searchOpen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>Search tools, settings, links…</span><kbd>Ctrl K</kbd></button>
   <div class="fcgrid">
-  <div class="card"><div class="top" style="margin-top:0"><h3>Upcoming flights</h3><a href="#briefings" class="muted">Calendar ›</a></div>
+  <div class="card"><div class="top" style="margin-top:0"><h3>${todays.length ? 'Flight day' : 'Upcoming flights'}</h3><a href="#briefings" class="muted">Calendar ›</a></div>
     ${next.map(e => { const ri = evInfo(e), d = localIso(e.start);
       return `<div class="lb" data-act="${ri.exam ? 'examEv' : 'homeBrief'}" data-id="${esc(e.id)}" style="cursor:pointer"><div><b>${esc(evTime(e.start, ri.tz))}</b><br><span class="muted" style="font-size:12px">${d === today() ? 'today' : esc(fmtDate(d).slice(0, 5))}</span></div>
-        <div class="lbm"><b>${esc(e.title || 'Untitled')}</b>${e.loc ? `<br><span class="muted">${esc(e.loc)}</span>` : ''}</div><div><span class="pill bill">${esc(ri.label)}</span></div></div>`; }).join('')
+        <div class="lbm"><b>${esc(e.title || 'Untitled')}</b>${e.loc ? `<br><span class="muted">${esc(e.loc)}</span>` : ''}${evDay(e, ri)}</div><div><span class="pill bill">${esc(ri.label)}</span></div></div>`; }).join('')
       || `<p class="muted">${G.ok ? 'No upcoming flights in the synced calendar.' : 'Connect Google Calendar in Settings to see your upcoming flights.'}</p>`}
   </div>
   ${closeCard()}
@@ -3079,7 +3136,7 @@ function viewHome() {
     <p class="muted" style="margin:6px 0 0">${wxCache.t ? 'METARs received ' + esc(ago(wxCache.t)) : 'Add your CheckWX key in Settings for METARs'} · today’s forecast, VFR</p></div>
   <div class="card"><div class="top" style="margin-top:0"><h3>Expiries</h3><a href="#tools" data-act="homeTool" data-id="reval" class="muted">Revalidation ›</a></div>
     ${dls.map(d => { const n = daysTo(d.date); return `<div class="rv"><span class="rvs ${n < 0 ? 'ko' : n <= 30 ? 'ko' : 'wait'}">${n < 0 ? '!' : '•'}</span><span>${esc(d.name)}</span><b class="right nowrap">${n < 0 ? 'expired' : n === 0 ? 'today' : n + ' d'}</b></div>`; }).join('')
-      || '<p class="muted">Nothing in the next 90 days.</p>'}</div>
+      || (recAlerts ? '' : '<p class="muted">Nothing in the next 90 days.</p>')}${recAlerts}</div>
   <div class="card"><div class="top" style="margin-top:0"><h3>${esc(monthLabel(ym)[0].toUpperCase() + monthLabel(ym).slice(1))}</h3><a href="#factu" class="muted">Logbook ›</a></div>
     <div class="sub" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
       <div><span class="muted">Flight hours</span><br><b style="font-size:22px">${hhmm(lbMin)}</b><br><span class="muted">${lb.length} flight${lb.length !== 1 ? 's' : ''} · ${hhmm(fiMin)} instruction</span></div>
@@ -3230,8 +3287,6 @@ function searchIndex() {
   add('Weather', 'Page', 'meteo metar taf checkwx', page('meteo'));
   add('Calendar', 'Page', 'agenda briefings google calendar planning', page('briefings'));
   add('New briefing', 'Calendar', 'briefing preparation', () => { go('briefings'); setTimeout(() => ACT.briefNew(), 60); });
-  add('Debriefs', 'Page', 'debriefing tem ksa competences canavia', page('debriefs'));
-  add('New debrief', 'Debriefs', 'debriefing nouveau', () => { ui.viewDebrief = null; go('debriefs'); setTimeout(() => ACT.newDebrief(), 60); });
   for (const [id, c] of Object.entries(FC_SITES)) {
     add(`Forecasts ${c.ad}`, c.client, 'previsions vfr outlook 7 days semaine solo circuits tours de piste missions night nuit', page('previsions', () => { ui.fcSite = id; ui.fcMode = 'vfr'; }));
     add(`IFR outlook ${c.ad}`, c.client, 'ifr alternate degagement minima nco', page('previsions', () => { ui.fcSite = id; ui.fcMode = 'ifr'; }));
@@ -3242,6 +3297,7 @@ function searchIndex() {
     ['ac', 'Aircraft', 'avions profils foreflight tas fuel conso'], ['adsb', 'ADS-B', 'trafic traffic live radar flightradar'],
     ['exam', 'Examen PPL', 'fe test 15formexa skill test examinateur']];
   for (const [id, t, k] of TOOLS) add(t, 'Tool', k, tool(id));
+  add('Recency (FCL.060)', 'Revalidation', 'experience recente passagers 90 jours atterrissages landings night nuit', tool('reval'));
   add('Phone reminders', 'Expiries', 'ntfy notifications rappels github secret deadlines', tool('dl'));
   add('Close last month', 'Logbook', 'cloture facturation invoice indy mois precedent', () => { const [y, m] = today().split('-').map(Number); ACT.closeOpen(new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7)); });
   for (const a of S.acPerf || []) add(a.type, 'Aircraft', a.fleet, tool('ac'));
