@@ -771,6 +771,13 @@ function flSeen(date, reg, mins) {
   const r = String(reg || '').replace(/-/g, '');
   return S.flights.some(f => f.date === date && String(f.reg || '').replace(/-/g, '') === r && mins.some(m => Math.abs(f.durMin - m) <= 5));
 }
+// Flights already saved for the same lesson: same day, same student code, note starting with the lesson code
+const lessonKey = v => String(v || '').toUpperCase().split(/\s/)[0];
+function flSameLesson(date, student, lesson, pred = () => true) {
+  const st = String(student || '').toUpperCase(), ls = lessonKey(lesson);
+  if (!st || !/^TNF/.test(ls)) return [];
+  return S.flights.filter(f => f.date === date && String(f.student || '').toUpperCase() === st && lessonKey(f.note) === ls && pred(f));
+}
 const flReg = v => { const x = String(v || '').toUpperCase().replace(/\s+/g, ''); return /^[A-Z]-?[A-Z0-9]{4}$/.test(x) && !x.includes('-') ? x[0] + '-' + x.slice(1) : /^(EC|OO|HB|OE)[A-Z0-9]{3}$/.test(x) ? x.slice(0, 2) + '-' + x.slice(2) : x; };
 
 // Flightlogger "activities report" CSV: one row per lesson (legs comma-separated), solo flights included.
@@ -794,16 +801,18 @@ function flActImport(text) {
     if (!durMin) continue;
     const deps = list(r.departure), arrs = list(r.arrival), legs = deps.length;
     const reg = flReg(r.aircraft), up = (r.lesson || '').toUpperCase(), date = r.date;
-    // Solo lessons: "SOLO", a lone "S" segment, or an S suffix on the lesson number (e.g. TNFATP1-B3-20S-…)
-    const seg = up.split('-');
-    const solo = /SOLO/.test(up) || seg.some(x => x === 'S' || x === 'SOL') || /^\d+[A-Z]?S$/.test(seg[2] || '');
+    // Lesson codes don't flag solos (a lesson often mixes dual/SPIC and solo legs), so the solo part
+    // is whatever the instructor logbook import doesn't already cover for that lesson.
     const ext = 'fla:' + r.id;
-    const dup = known.has(ext) || flSeen(date, reg, [durMin, air].filter(Boolean));
+    const have = flSameLesson(date, r.student, r.lesson, f => !String(f.ext || '').startsWith('fla:')).reduce((a, f) => a + f.durMin, 0);
+    const dup = known.has(ext) || (have ? have >= durMin - 5 : flSeen(date, reg, [durMin, air].filter(Boolean)));
+    const solo = !dup && have > 0;
+    const billMin = solo ? durMin - have : durMin;
     const clientId = guessClient(deps[0] || '', arrs[arrs.length - 1] || '', reg, up);
     const type = solo ? 'Solo' : /SPIC IR/.test(up) ? 'SPIC IR' : /UPRT/.test(up) ? 'UPRT' : /CPL/.test(up) ? 'CPL' : /-FIN-|NIGHT|NUIT/.test(up) ? 'Night' : 'VFR';
-    out.push({ext, date, off: '', dep: deps[0] || '', arr: arrs[arrs.length - 1] || '', clientId, tier: tierFor(clientId, up), student: r.student, reg, type, durMin,
-      returnLeg: false, note: r.lesson + (legs > 1 ? ` · ${legs} legs` : '') + (solo ? ' · student solo' : ''), dup, sel: !dup,
-      why: dup ? 'Already imported' : solo ? 'Student solo (paid like instruction at Astonfly)' : ''});
+    out.push({ext, date, off: '', dep: deps[0] || '', arr: arrs[arrs.length - 1] || '', clientId, tier: tierFor(clientId, up), student: r.student, reg, type, durMin: billMin,
+      returnLeg: false, note: r.lesson + (legs > 1 ? ` · ${legs} legs` : '') + (solo ? ' · solo part' : ''), dup, sel: !dup,
+      why: dup ? 'Already imported' : solo ? `Solo part: ${hm(durMin)} lesson − ${hm(have)} already in your logbook` : ''});
   }
   out.sort((a, b) => (b.date + b.ext).localeCompare(a.date + a.ext));
   return {rows: out, month: 'all'};
@@ -828,7 +837,7 @@ function flImport(text) {
     const course = parts[0] || '', lesson = parts.slice(1, -1).join(' / ');
     const student = parts.length > 1 ? parts[parts.length - 1] : '';
     const regM = r.registration.match(/[A-Z]{1,2}-[A-Z0-9]{3,5}/);
-    const reg = regM ? regM[0] : r.registration.replace(/\s+/g, '');
+    const reg = regM ? regM[0] : flReg(r.registration);
     const dep = r.departure_airport_name, arr = r.arrival_airport_name;
     const up = (course + ' ' + lesson).toUpperCase();
     const instructing = fiMin > 0 || simMin > 0;
@@ -836,11 +845,12 @@ function flImport(text) {
     const type = sim ? 'FNPT' : /SPIC IR/.test(up) ? 'SPIC IR' : /UPRT|RECOVERY FROM/.test(up) ? 'UPRT' : /CPL/.test(up) ? 'CPL'
       : (hmToMin(r.night) > 0 || /-FIN-/.test(up)) ? 'Night' : 'VFR';
     const ext = `fl:${date}:${r.off_block}:${reg}`;
-    const dup = known.has(ext) || flSeen(date, reg, [durMin]);
+    const viaAct = flSameLesson(date, student, lesson, f => String(f.ext || '').startsWith('fla:')).length > 0;
+    const dup = known.has(ext) || viaAct || flSeen(date, reg, [durMin]);
     const clientId = guessClient(dep, arr, reg, up);
     out.push({ext, date, off: r.off_block, dep, arr, clientId, tier: tierFor(clientId, up), student, reg, type, durMin,
       returnLeg: false, note: lesson || course, dup, sel: instructing && !excluded && !dup,
-      why: dup ? 'Already imported' : !instructing ? 'No instructor time (training or PIC flight)' : excluded ? `Excluded by default: ${course}` : ''});
+      why: viaAct ? 'Already billed from the activities report' : dup ? 'Already imported' : !instructing ? 'No instructor time (training or PIC flight)' : excluded ? `Excluded by default: ${course}` : ''});
   }
   // Return leg: same day, same student, departs from where the previous non-local leg landed
   out.sort((a, b) => (a.date + a.off).localeCompare(b.date + b.off));
@@ -917,15 +927,16 @@ function viewLogbookMonth() {
   const lines = (S.mfb || []).filter(m => m.date.startsWith(ym)).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
   const ids = new Set((S.mfb || []).map(m => m.id));
   const inMonth = f => f.date.startsWith(ym) && !(f.mfb && ids.has(f.mfb));
-  const orphan = S.flights.filter(f => inMonth(f) && f.type !== 'Solo');
-  // Supervised student solos are billed but never in the instructor's own logbook
-  const solos = S.flights.filter(f => inMonth(f) && f.type === 'Solo');
+  // Activities-report flights the instructor didn't log himself are supervised student solos / SPIC
+  const isSolo = f => f.type === 'Solo' || String(f.ext || '').startsWith('fla:');
+  const orphan = S.flights.filter(f => inMonth(f) && !isSolo(f));
+  const solos = S.flights.filter(f => inMonth(f) && isSolo(f));
   if (!(S.mfb || []).length) return '';
   const air = lines.filter(m => !m.sim).reduce((a, m) => a + m.durMin, 0), fi = lines.reduce((a, m) => a + m.fi + m.isim, 0);
   return `<div class="card"><div class="top" style="margin-top:0"><h3>This month’s flights</h3><span class="muted">${lines.length} line${lines.length !== 1 ? 's' : ''} · ${hhmm(air)} flight · ${hhmm(fi)} instruction</span></div>
     ${lines.map(m => lbRow(m, ix[m.id])).join('') || '<p class="muted">No MyFlightBook flights this month.</p>'}
     ${orphan.length ? `<p class="warn" style="margin:10px 0 4px">Billed but missing from MyFlightBook:</p>${orphan.map(f => `<div class="lb"><div><b>${esc(fmtDate(f.date).slice(0, 5))}</b><br><span class="muted" style="font-size:12px">${esc(offOf(f))}</span></div><div class="lbm"><b>${esc(f.reg || '-')}</b> <span class="muted">${esc(f.type || '')} · ${esc(f.student || '')}</span><div><span class="pill bill">${esc(clientName(f.clientId))}${f.tier ? ' · block ' + esc(f.tier) : ''}</span></div></div><div class="right nowrap"><b>${hhmm(f.durMin)}</b></div></div>`).join('')}` : ''}
-    ${solos.length ? `<p class="muted" style="margin:10px 0 4px">Supervised student solos (billed, not in your logbook):</p>${solos.map(f => `<div class="lb"><div><b>${esc(fmtDate(f.date).slice(0, 5))}</b></div><div class="lbm"><b>${esc(f.reg || '-')}</b> <span class="muted">Solo · ${esc(f.student || '')}</span><div><span class="pill bill">${esc(clientName(f.clientId))}${f.tier ? ' · block ' + esc(f.tier) : ''}</span></div></div><div class="right nowrap"><b>${hhmm(f.durMin)}</b></div></div>`).join('')}` : ''}
+    ${solos.length ? `<p class="muted" style="margin:10px 0 4px">Student solos / SPIC (billed from the activities report, not in your logbook):</p>${solos.map(f => `<div class="lb"><div><b>${esc(fmtDate(f.date).slice(0, 5))}</b></div><div class="lbm"><b>${esc(f.reg || '-')}</b> <span class="muted">${esc(f.type || 'Solo')} · ${esc(f.student || '')}</span><div><span class="pill bill">${esc(clientName(f.clientId))}${f.tier ? ' · block ' + esc(f.tier) : ''}</span></div></div><div class="right nowrap"><b>${hhmm(f.durMin)}</b></div></div>`).join('')}` : ''}
   </div>`;
 }
 
@@ -2993,7 +3004,7 @@ function viewSettings() {
     <div class="bar"><button class="danger" data-act="reset">Erase everything</button></div>
   </details>
 
-  <p class="muted" style="text-align:center">Flight Instructor tools · v70</p>`;
+  <p class="muted" style="text-align:center">Flight Instructor tools · v71</p>`;
 }
 
 
