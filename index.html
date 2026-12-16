@@ -6,6 +6,10 @@
 <title>Flight Instructor tools</title>
 <meta name="apple-mobile-web-app-title" content="FI tools">
 <meta name="theme-color" content="#10181f">
+<script>
+  // Light / dark / auto (system), applied before the first paint to avoid a flash
+  (function () { try { var t = localStorage.getItem('kitfi.theme'); if (t === 'light' || t === 'dark') { document.documentElement.dataset.theme = t; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#10181f' : '#f3f4f1'; } } catch (e) {} })();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -51,7 +55,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 </div>
 <script>
   // Release info: bumped by scripts/release.sh on every deploy (version + production date)
-  var APP = {v: 81, date: '2026-12-14'};
+  var APP = {v: 82, date: '2026-12-16'};
   var appVer = function () { return 'v' + APP.v + ' · ' + new Date(APP.date + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
   document.getElementById('spVer').textContent = appVer();
   // Start-up animation: the dashed circuit spins in, the plane climbs into place, then the screen fades into the app (once per launch, skipped with reduced motion)
@@ -123,6 +127,7 @@ nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{positi
 .clocks .ck b{font-size:15px;font-weight:600;letter-spacing:.02em}
 .clocks .nt{display:inline-flex;align-items:center;gap:2px;opacity:.7;font-size:12px}.clocks .nt svg{width:12px;height:12px}
 .clocks .nt.dark{color:var(--acc);opacity:1;font-weight:700}
+.hbtns{display:flex;gap:6px;align-items:center}
 .mini{min-height:30px;padding:4px 10px;font-size:13px;border-radius:999px}
 #searchBtn{position:absolute;left:4px;top:50%;transform:translateY(-50%);min-height:32px;min-width:36px;padding:4px 8px;border:0;background:transparent;color:inherit;opacity:.85;display:flex;align-items:center;justify-content:center}
 .pal{position:fixed;inset:0;z-index:70;background:rgba(10,14,20,.45);display:flex;justify-content:center;align-items:flex-start;padding:calc(10px + env(safe-area-inset-top)) 10px 10px}
@@ -3120,7 +3125,7 @@ function viewHome() {
   const club = S.clubs.reduce((a, c) => a + clubTotals(ym, c).cap, 0);
   const ix = billIndex(), unbilled = (S.mfb || []).filter(m => m.date.startsWith(ym) && !ix[m.id] && !clubOf(m) && fiOf(m) && fleetClient(m)).length;
   const hello = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening';
-  return `<div class="top"><h2>${hello}</h2><a class="btn gear" href="#reglages" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a></div>
+  return `<div class="top"><h2>${hello}</h2><span class="hbtns">${themeBtn()}<a class="btn gear" href="#reglages" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" width="21" height="21"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></span></div>
   <p class="muted" style="margin:0 0 4px">${esc(new Date().toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'}))}</p>
   <button class="sfield" data-act="searchOpen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>Search tools, settings, links…</span><kbd>Ctrl K</kbd></button>
   <div class="fcgrid">
@@ -3156,9 +3161,27 @@ function clientSummary(c) {
 }
 const secOpen = id => ui.open.has(id) ? ' open' : '';
 
+// ---------- Appearance ----------
+const THEME_ICON = {
+  auto: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>',
+  light: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>',
+  dark: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'};
+const themeNow = () => { try { const t = localStorage.getItem('kitfi.theme'); return t === 'light' || t === 'dark' ? t : 'auto'; } catch (e) { return 'auto'; } };
+function setTheme(t) {
+  try { if (t === 'auto') localStorage.removeItem('kitfi.theme'); else localStorage.setItem('kitfi.theme', t); } catch (e) {}
+  if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#10181f' : '#f3f4f1';
+  render();
+}
+const themeBtn = () => { const t = themeNow(); return `<button class="btn gear" data-act="themeCycle" aria-label="Theme: ${t} (tap to change)" title="Theme: ${t}">${THEME_ICON[t]}</button>`; };
+
 function viewSettings() {
   const min = S.wx.min;
   return `<div class="top"><h2>Settings</h2></div>
+  <div class="card"><label>Appearance</label><div class="seg" style="grid-template-columns:repeat(3,1fr);margin:4px 0 0" role="radiogroup" aria-label="Appearance">
+    ${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}"${themeNow() === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>
+    <p class="muted" style="margin:6px 0 0">Auto follows the phone or computer setting. Also from the icon next to Settings on the home page.</p></div>
   <details class="card set" data-sec="agenda"${secOpen('agenda')}>
     <summary><div><h3>Sync and calendar</h3><span class="muted">${!S.brief.gcal.clientId ? 'Google not set up' : S.driveAt ? 'Synced ' + esc(ago(S.driveAt)) : 'Not synced yet'} · ${Object.keys(S.brief.types).length} aircraft types</span></div></summary>
     <label for="s_gcid">Google OAuth client ID (ends with .apps.googleusercontent.com)</label>
@@ -3440,6 +3463,7 @@ const ACT = {
       Object.assign(p, j, {id: p.id}); save(); render(); toast('Profile updated');
     } catch (e) { toast('Invalid JSON: stations, envelope, fuel, empty and mtow are required'); }
   },
+  themeCycle() { const o = ['auto', 'light', 'dark'], t = o[(o.indexOf(themeNow()) + 1) % 3]; setTheme(t); toast(`Theme: ${t}`); },
   closeOpen(ym) { ui.month = ym; ui.lbView = 'month'; go('factu'); },
   dlPush() { const p = dlPayload(); copyText(p); S.dlPushed = p; save(); render(); },
   dlAdd() { S.deadlines.push({id: uid(), name: 'New expiry', date: '', note: ''}); save(); render(); },
@@ -3707,6 +3731,7 @@ document.addEventListener('change', e => {
     if (d) { d[t.dataset.k] = t.value.trim(); save(); if (t.dataset.k === 'date') { render(); updateToolsBadge(); } }
   }
   if (t.dataset && t.dataset.close) { const [ym, id] = t.dataset.close.split('|'); S.closed = S.closed || {}; (S.closed[ym] = S.closed[ym] || {})[id] = t.checked; save(); render(); }
+  if (t.name === 'theme') setTheme(t.value);
   if (t.name === 'adsbsite') { ui.adsbSite = t.value; ui.adsbReg = ''; render(); }
   if (t.id === 'adsb_prov') { ui.adsbProv = t.value; try { localStorage.setItem('kitfi.adsbprov', t.value); } catch (e) {} render(); }
   if (t.name === 'fcmode') { ui.fcMode = t.value; if (t.value === 'ifr' && ol.day > 2) ol.day = 2; try { localStorage.setItem('kitfi.fcmode', t.value); } catch (e) {} render(); }
