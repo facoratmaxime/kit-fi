@@ -55,7 +55,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 </div>
 <script>
   // Release info: bumped by scripts/release.sh on every deploy (version + production date)
-  var APP = {v: 82, date: '2026-12-16'};
+  var APP = {v: 83, date: '2026-12-16'};
   var appVer = function () { return 'v' + APP.v + ' · ' + new Date(APP.date + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
   document.getElementById('spVer').textContent = appVer();
   // Start-up animation: the dashed circuit spins in, the plane climbs into place, then the screen fades into the app (once per launch, skipped with reduced motion)
@@ -128,6 +128,22 @@ nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{positi
 .clocks .nt{display:inline-flex;align-items:center;gap:2px;opacity:.7;font-size:12px}.clocks .nt svg{width:12px;height:12px}
 .clocks .nt.dark{color:var(--acc);opacity:1;font-weight:700}
 .hbtns{display:flex;gap:6px;align-items:center}
+.lb.tap{cursor:pointer}.lb.tap:active{opacity:.7}
+.mf{position:fixed;inset:0;z-index:70;background:rgba(10,14,20,.5);display:flex;justify-content:center;align-items:flex-end}
+.mf-box{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--card);color:var(--ink);border-radius:18px 18px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));animation:palIn .2s ease-out both}
+@media (min-width:700px){.mf{align-items:center}.mf-box{border-radius:18px}}
+.mf-top{display:flex;justify-content:space-between;align-items:center}.mf-top b{font-size:17px}
+.mf-x{min-height:36px;min-width:36px;border:0;background:none;color:inherit;font-size:18px}
+.mf-src{margin:2px 0 6px;font-size:13px}
+.mf h4{margin:12px -14px 6px;padding:6px 14px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc);font-size:14px;font-weight:600;text-align:center}
+.mf-r{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:42px;padding:8px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:inherit;font:inherit;text-align:left}
+.mf-r span{color:var(--mute);flex:0 0 auto}.mf-r b{flex:1;min-width:0;font-weight:600;text-align:right;overflow-wrap:anywhere}
+.mf-g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.mf-g .mf-c:nth-child(4):last-child{grid-column:2}
+.mf-t{grid-template-columns:1fr;max-width:33%;margin:6px auto 0}
+.mf-c{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;padding:6px 2px;border:1px solid var(--line);border-radius:10px;background:none;color:inherit;font:inherit}
+.mf-c span{font-size:12px;color:var(--mute);text-align:center}.mf-c b{font-size:18px;font-variant-numeric:tabular-nums}
+.mf-c.empty b{color:var(--mute);font-weight:400;font-size:15px;opacity:.6}
+.mf-c.done,.mf-r.done{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .mini{min-height:30px;padding:4px 10px;font-size:13px;border-radius:999px}
 #searchBtn{position:absolute;left:4px;top:50%;transform:translateY(-50%);min-height:32px;min-width:36px;padding:4px 8px;border:0;background:transparent;color:inherit;opacity:.85;display:flex;align-items:center;justify-content:center}
 .pal{position:fixed;inset:0;z-index:70;background:rgba(10,14,20,.45);display:flex;justify-content:center;align-items:flex-start;padding:calc(10px + env(safe-area-inset-top)) 10px 10px}
@@ -917,7 +933,10 @@ function flImport(text) {
     const viaAct = flSameLesson(date, student, lesson, f => String(f.ext || '').startsWith('fla:')).length > 0;
     const dup = known.has(ext) || viaAct || flSeen(date, reg, [durMin]);
     const clientId = guessClient(dep, arr, reg, up);
-    out.push({ext, date, off: r.off_block, dep, arr, clientId, tier: tierFor(clientId, up), student, reg, type, durMin,
+    const fl = {on: r.on_block, total: hmToMin(r.total), night: hmToMin(r.night), ifr: hmToMin(r.single_engine_ifr) + hmToMin(r.multi_engine_ifr),
+      pic: hmToMin(r.pilot_in_command_time), fi: fiMin, dual: hmToMin(r.dual), gsim: hmToMin(r.synthetic_training), isim: simMin,
+      ifTime: hmToMin(r.if_time), ld: +r.landings_day || 0, ln: +r.landings_night || 0, model: r.type_of_aircraft, picName: r.name_of_pilot_in_command};
+    out.push({ext, fl, date, off: r.off_block, dep, arr, clientId, tier: tierFor(clientId, up), student, reg, type, durMin,
       returnLeg: false, note: lesson || course, dup, sel: instructing && !excluded && !dup,
       why: viaAct ? 'Already billed from the activities report' : dup ? 'Already imported' : !instructing ? 'No instructor time (training or PIC flight)' : excluded ? `Excluded by default: ${course}` : ''});
   }
@@ -973,6 +992,69 @@ function viewYear(year) {
 }
 
 // One MyFlightBook line with its billing mention
+// ---------- MyFlightBook entry sheet: same sections and order as the MyFlightBook app, every value tap-to-copy ----------
+// Flightlogger exports block times in Paris time (13:10 there = 12:10 UTC in MyFlightBook): convert, summer time included
+function parisToUtc(date, hm) {
+  if (!/^\d{1,2}:\d{2}$/.test(hm || '')) return '';
+  const [h, m] = hm.split(':').map(Number), guess = Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), h, m);
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Paris', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'})
+    .formatToParts(new Date(guess)).map(x => [x.type, x.value]));
+  const off = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - guess, t = new Date(guess - off);
+  return {date: t.toISOString().slice(0, 10), hm: t.toISOString().slice(11, 16)};
+}
+const mfbHm = m => (m ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : '');
+function mfbFromFlight(f) {
+  const x = f.fl || {}, has = !!f.fl, total = has ? x.total || 0 : f.durMin, sim = f.type === 'FNPT';
+  const fi = has ? x.fi : f.durMin, ifr = has ? Math.max(x.ifr, x.ifTime) : (f.type === 'SPIC IR' ? f.durMin : 0);
+  return {src: has ? 'Flightlogger logbook' : 'billing entry only', partial: !has, date: f.date, reg: f.reg, model: (x.model || '').replace(/\s*\(.*\)\s*/g, '').trim(),
+    comments: [f.note, f.student].filter(Boolean).join(' · '), route: f.dep && f.dep === f.arr ? f.dep : [f.dep, f.arr].filter(Boolean).join(' '),
+    lt: has ? x.ld + x.ln : null, ld: has ? x.ld : null, ln: has ? x.ln : null, utc: true,
+    start: parisToUtc(f.date, offOf(f)), end: parisToUtc(f.date, x.on || ''),
+    night: has ? x.night : 0, simImc: has ? x.ifTime : 0, imc: 0, xc: 0, dual: has ? x.dual : 0, gsim: sim ? (x.gsim || f.durMin) : 0,
+    fi: sim ? 0 : fi, sic: 0, pic: sim ? 0 : has ? x.pic : f.durMin, total: sim ? 0 : total,
+    picName: !sim && (has ? x.pic : f.durMin) ? 'SELF' : (x.picName || ''), uprt: f.type === 'UPRT', ifi: !sim && fi && ifr ? Math.min(fi, ifr) : 0,
+    isim: sim ? (x.isim || f.durMin) : 0, ifrTime: sim ? 0 : ifr};
+}
+function mfbFromRecord(m) {
+  return {src: 'MyFlightBook (already logged)', date: m.date, reg: m.reg, model: m.model, comments: m.note, route: m.route,
+    lt: m.lt || m.ld + m.ln, ld: m.ld, ln: m.ln, start: m.start && {date: m.date, hm: m.start}, end: m.end && {date: m.date, hm: m.end}, night: m.night, simImc: 0, imc: 0, xc: 0, dual: m.dual,
+    gsim: m.sim ? m.durMin : 0, fi: m.fi, sic: 0, pic: m.pic, total: m.sim ? 0 : m.durMin, picName: m.pic ? 'SELF' : '', uprt: false,
+    ifi: m.ifi, isim: m.isim, ifrTime: m.ifr};
+}
+function mfbSheet(d) {
+  const cell = (label, v, time = true) => { const t = time ? mfbHm(v) : (v == null ? '' : String(v));
+    return `<button class="mf-c${t ? '' : ' empty'}" ${t ? `data-copy="${esc(t)}"` : 'disabled'}><span>${esc(label)}</span><b>${esc(t || (time ? 'HH:MM' : '—'))}</b></button>`; };
+  const row = (label, v) => `<button class="mf-r" ${v ? `data-copy="${esc(v)}"` : 'disabled'}><span>${esc(label)}</span><b>${esc(v || '—')}</b></button>`;
+  const dd = d.date.split('-').reverse().join('/');
+  const props = [d.picName && row('Name of PIC', d.picName), d.uprt && row('Upset Recovery', '✓'), d.ifrTime && row('IFR Time', mfbHm(d.ifrTime)),
+    d.ifi && row('Instructor Time: Instrument', mfbHm(d.ifi)), d.isim && row('Simulator Instructor Time', mfbHm(d.isim))].filter(Boolean).join('');
+  return `<div class="mf" role="dialog" aria-label="MyFlightBook entry"><div class="mf-box">
+    <div class="mf-top"><b>MyFlightBook entry</b><button class="mf-x" data-mf="close" aria-label="Close">✕</button></div>
+    <p class="muted mf-src">From ${esc(d.src)}. Tap a value to copy it.</p>
+    <h4>General Flight Information</h4>
+    ${row('Date', dd)}${row('Aircraft', d.reg + (d.model ? ` (${d.model})` : ''))}${row('Comments', d.comments)}${row('Route', d.route)}
+    <h4>Landings and Approaches</h4>
+    <div class="mf-g">${cell('Total', d.lt, false)}${cell('Day (Full Stop)', d.ld, false)}${cell('Night (Full Stop)', d.ln, false)}${cell('Approaches', d.lt == null ? null : 0, false)}</div>
+    <h4>In the cockpit</h4>
+    ${row('Flight Start (UTC)', d.start ? `${d.start.date.replace(/-/g, '/')} ${d.start.hm}` : '')}${row('Flight End (UTC)', d.end ? `${d.end.date.replace(/-/g, '/')} ${d.end.hm}` : '')}
+    <h4>Flight Times</h4>
+    <div class="mf-g">${cell('Night', d.night)}${cell('Sim. IMC', d.simImc)}${cell('IMC', d.imc)}${cell('X-Country', d.xc)}${cell('Dual Rcvd.', d.dual)}${cell('Ground Sim', d.gsim)}${cell('Instructor', d.fi)}${cell('SIC', d.sic)}${cell('PIC', d.pic)}</div>
+    <div class="mf-g mf-t">${cell('Total Time', d.total)}</div>
+    ${props ? `<h4>Flight Properties</h4>${props}` : ''}
+    ${d.partial ? '<p class="warn">Landings, night and block times unknown: import the Flightlogger logbook export (the same flights are recognised) to complete this sheet.</p>' : ''}
+    ${d.src.startsWith('Flightlogger') ? '<p class="muted" style="font-size:12px;margin:8px 0 0">Flightlogger off/on block times (Paris time) converted to UTC for Flight Start/End; landings as logged in Flightlogger (day/night). IMC and X-Country are not in the export.</p>' : ''}
+  </div></div>`;
+}
+function mfbOpen(d) {
+  document.querySelector('.mf')?.remove();
+  document.body.insertAdjacentHTML('beforeend', mfbSheet(d));
+  const el = document.querySelector('.mf');
+  el.addEventListener('click', e => {
+    if (e.target === el || e.target.closest('[data-mf=close]')) { el.remove(); return; }
+    const b = e.target.closest('[data-copy]'); if (b) { copyText(b.dataset.copy); b.classList.add('done'); }
+  });
+}
+
 function lbRow(m, bills) {
   const tags = [];
   if (bills) for (const f of bills) {
@@ -982,7 +1064,7 @@ function lbRow(m, bills) {
   else if (fiOf(m) && fleetClient(m)) tags.push(`<span class="pill warnp">${esc(fleetClient(m).name)} · not billed</span>`);
   else if (fiOf(m)) tags.push('<span class="pill">Unbilled instruction</span>');
   const note = bills && bills.find(f => f.mfbNote);
-  return `<div class="lb">
+  return `<div class="lb tap" data-act="mfbSheet" data-id="m:${esc(m.id)}">
     <div><b>${esc(fmtDate(m.date).slice(0, 5))}</b>${m.start ? `<br><span class="muted" style="font-size:12px">${esc(m.start)}${m.end ? '–' + esc(m.end) : ''}Z</span>` : ''}</div>
     <div class="lbm"><b>${esc(m.reg)}</b> <span class="muted">${esc(m.model)}${m.route ? ' · ' + esc(m.route) : ''}</span>
       <div>${m.sim ? '<span class="pill">Sim</span>' : ''}${m.night ? '<span class="pill">Night</span>' : ''}${m.ifr ? '<span class="pill">IFR</span>' : ''}${tags.join('')}</div>
@@ -1004,7 +1086,7 @@ function viewLogbookMonth() {
   const air = lines.filter(m => !m.sim).reduce((a, m) => a + m.durMin, 0), fi = lines.reduce((a, m) => a + m.fi + m.isim, 0);
   return `<div class="card"><div class="top" style="margin-top:0"><h3>This month’s flights</h3><span class="muted">${lines.length} line${lines.length !== 1 ? 's' : ''} · ${hhmm(air)} flight · ${hhmm(fi)} instruction</span></div>
     ${lines.map(m => lbRow(m, ix[m.id])).join('') || '<p class="muted">No MyFlightBook flights this month.</p>'}
-    ${orphan.length ? `<p class="warn" style="margin:10px 0 4px">Billed but missing from MyFlightBook:</p>${orphan.map(f => `<div class="lb"><div><b>${esc(fmtDate(f.date).slice(0, 5))}</b><br><span class="muted" style="font-size:12px">${esc(offOf(f))}</span></div><div class="lbm"><b>${esc(f.reg || '-')}</b> <span class="muted">${esc(f.type || '')} · ${esc(f.student || '')}</span><div><span class="pill bill">${esc(clientName(f.clientId))}${f.tier ? ' · block ' + esc(f.tier) : ''}</span></div></div><div class="right nowrap"><b>${hhmm(f.durMin)}</b></div></div>`).join('')}` : ''}
+    ${orphan.length ? `<p class="warn" style="margin:10px 0 4px">Billed but missing from MyFlightBook:</p>${orphan.map(f => `<div class="lb tap" data-act="mfbSheet" data-id="f:${esc(f.id)}"><div><b>${esc(fmtDate(f.date).slice(0, 5))}</b><br><span class="muted" style="font-size:12px">${esc(offOf(f))}</span></div><div class="lbm"><b>${esc(f.reg || '-')}</b> <span class="muted">${esc(f.type || '')} · ${esc(f.student || '')}</span><div><span class="pill bill">${esc(clientName(f.clientId))}${f.tier ? ' · block ' + esc(f.tier) : ''}</span></div></div><div class="right nowrap"><b>${hhmm(f.durMin)}</b></div></div>`).join('')}` : ''}
     ${solos.length ? `<p class="muted" style="margin:10px 0 4px">Student solos / SPIC (billed from the activities report, not in your logbook):</p>${solos.map(f => `<div class="lb"><div><b>${esc(fmtDate(f.date).slice(0, 5))}</b></div><div class="lbm"><b>${esc(f.reg || '-')}</b> <span class="muted">${esc(f.type || 'Solo')} · ${esc(f.student || '')}</span><div><span class="pill bill">${esc(clientName(f.clientId))}${f.tier ? ' · block ' + esc(f.tier) : ''}</span></div></div><div class="right nowrap"><b>${hhmm(f.durMin)}</b></div></div>`).join('')}` : ''}
   </div>`;
 }
@@ -3464,6 +3546,11 @@ const ACT = {
     } catch (e) { toast('Invalid JSON: stations, envelope, fuel, empty and mtow are required'); }
   },
   themeCycle() { const o = ['auto', 'light', 'dark'], t = o[(o.indexOf(themeNow()) + 1) % 3]; setTheme(t); toast(`Theme: ${t}`); },
+  mfbSheet(k) {
+    const [t, id] = [k.slice(0, 1), k.slice(2)];
+    const d = t === 'f' ? S.flights.find(f => f.id === id) : (S.mfb || []).find(m => m.id === id);
+    if (d) mfbOpen(t === 'f' ? mfbFromFlight(d) : mfbFromRecord(d));
+  },
   closeOpen(ym) { ui.month = ym; ui.lbView = 'month'; go('factu'); },
   dlPush() { const p = dlPayload(); copyText(p); S.dlPushed = p; save(); render(); },
   dlAdd() { S.deadlines.push({id: uid(), name: 'New expiry', date: '', note: ''}); save(); render(); },
@@ -3540,7 +3627,10 @@ const ACT = {
   impDo() {
     const sel = impVisible().filter(([r]) => r.sel).map(([r]) => r);
     for (const r of sel) S.flights.push({id: uid(), ext: r.ext, date: r.date, off: r.off, clientId: r.clientId, student: r.student, reg: r.reg,
-      type: r.type, durMin: r.durMin, returnLeg: r.returnLeg, tier: tierFor(r.clientId, r.note) || r.tier, note: r.note});
+      type: r.type, durMin: r.durMin, returnLeg: r.returnLeg, tier: tierFor(r.clientId, r.note) || r.tier, note: r.note, dep: r.dep, arr: r.arr, fl: r.fl});
+    // Re-importing the logbook fills the details of flights imported before (landings, night, times…), billing untouched
+    const byExt = Object.fromEntries(S.flights.filter(f => f.ext).map(f => [f.ext, f]));
+    for (const r of ui.imp.rows) { const f = r.fl && byExt[r.ext]; if (f) { f.fl = r.fl; f.dep = f.dep || r.dep; f.arr = f.arr || r.arr; } }
     linkFlights();
     if (ui.imp.month !== 'all') ui.month = ui.imp.month;
     ui.imp = null; save(); render(); window.scrollTo(0, 0);
