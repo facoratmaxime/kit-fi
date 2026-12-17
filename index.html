@@ -55,7 +55,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 </div>
 <script>
   // Release info: bumped by scripts/release.sh on every deploy (version + production date)
-  var APP = {v: 85, date: '2026-12-16'};
+  var APP = {v: 86, date: '2026-12-17'};
   var appVer = function () { return 'v' + APP.v + ' · ' + new Date(APP.date + 'T12:00:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
   document.getElementById('spVer').textContent = appVer();
   // Start-up animation: the dashed circuit spins in, the plane climbs into place, then the screen fades into the app (once per launch, skipped with reduced motion)
@@ -113,7 +113,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}but
 @keyframes spFade{from{opacity:0}to{opacity:1}}
 @keyframes spFly{from{transform:translate(-230px,230px) scale(.7);opacity:0}30%{opacity:1}to{transform:none;opacity:1}}
 @keyframes spTxt{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
-nav.tabs{position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));overflow:hidden;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding:5px;background:color-mix(in srgb,var(--card) 86%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1px solid var(--line);border-radius:30px;box-shadow:0 10px 30px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08);z-index:5}
+nav.tabs{position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));overflow:hidden;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;padding:5px;background:color-mix(in srgb,var(--card) 86%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1px solid var(--line);border-radius:30px;box-shadow:0 10px 30px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08);z-index:5}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:52px;min-width:0;padding:0;border-radius:25px;color:var(--mute);text-decoration:none;font-size:10.5px;letter-spacing:-.02em;line-height:1.2;font-weight:600}
 nav.tabs a span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav.tabs a[hidden]{display:none}nav.tabs a.navset{display:none}nav.tabs a{position:relative}nav.tabs a.badge::after{content:'';position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#e53935}nav.tabs a svg{width:22px;height:22px;flex:none}nav.tabs a.on{color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,transparent)}nav.tabs a{transition:background .2s,color .2s}nav.tabs{transition:transform .28s cubic-bezier(.2,.7,.2,1)}body.nav-hide nav.tabs{transform:translateY(calc(100% + 24px + env(safe-area-inset-bottom)))}
@@ -180,6 +180,7 @@ details.info>summary::-webkit-details-marker{display:none}details.info>summary s
   <a href="#vols" data-v="vols" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-6-20-6 4 6-4 6z"/></svg><span>Flights</span></a>
   <a href="#accueil" data-v="accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span>Home</span></a>
   <a href="#factu" data-v="factu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Logbook</span></a>
+  <a href="#compta" data-v="compta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 6.5a7 7 0 1 0 0 11"/><path d="M4 10h9M4 14h9"/></svg><span>Accounts</span></a>
   <a href="#debriefs" data-v="debriefs" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Debriefs</span></a>
   <a href="#meteo" data-v="meteo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg><span>Weather</span></a>
   <a href="#briefings" data-v="briefings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h3M7 17h3M14 14h3"/></svg><span>Calendar</span></a>
@@ -216,7 +217,7 @@ details.info>summary::-webkit-details-marker{display:none}details.info>summary s
 .flight .amt{font-weight:700;text-align:right;white-space:nowrap}
 .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-right:4px}
 .rv{display:grid;grid-template-columns:1.4em minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line);font-size:15px}
-.rvs{font-weight:700}.rvs.ok{color:var(--ok)}.rvs.ko{color:var(--warn)}.rvs.wait{color:var(--mute)}
+.card>.rv:first-child{border-top:0}.rvs{font-weight:700}.rvs.ok{color:var(--ok)}.rvs.ko{color:var(--warn)}.rvs.wait{color:var(--mute)}
 .exh{font-weight:600}.exs>span:nth-child(2){padding-left:12px}.ex.exs{border-top-style:dashed}.acr{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}.ach{margin:12px 0 2px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .links{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:6px}.links a{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;border-radius:12px;background:var(--bg);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;line-height:1.2}.links a:active{opacity:.7}.links img{width:18px;height:18px;border-radius:4px;flex:none}.links span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ex{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
@@ -656,6 +657,12 @@ function migrate(s) {
     if (!s.acPerf.some(x => /P2006T NG/.test(x.type))) s.acPerf.splice(old ? s.acPerf.indexOf(old) + 1 : s.acPerf.length, 0, JSON.parse(JSON.stringify(ng)));
     s.acVer = 5;
   }
+  if (!s.acct) s.acct = {done: {}, rec: [], des: {}, files: [], vat: {period: 'quarterly', monthlyFrom: ''}};
+  for (const k of ['done', 'des']) if (!s.acct[k]) s.acct[k] = {};
+  for (const k of ['rec', 'files']) if (!Array.isArray(s.acct[k])) s.acct[k] = [];
+  if (!s.acct.vat) s.acct.vat = {period: 'quarterly', monthlyFrom: ''};
+  // Canavia is billed without French VAT (reverse charge): its flights go on the monthly DES
+  if (!s.acctVatId) { for (const c of s.clients || []) if (c.id === 'canavia' && !c.vatId) c.vatId = 'ESB76038298'; s.acctVatId = 1; }
   if (!s.wx.origin) s.wx.origin = 'LFPN';
   if (!s.wx.speed) s.wx.speed = 100;
   for (const c of s.clients) {
@@ -703,7 +710,7 @@ function amounts(f) {
 }
 
 // UI state that is not persisted
-const ui = {brief: null, briefDay: '', lbView: 'month', fcMode: (() => { try { return localStorage.getItem('kitfi.fcmode') || 'vfr'; } catch (e) { return 'vfr'; } })(), statPeriod: '12m', soloChk: new Set(), soloChkOpen: false, fcSite: (() => { try { return localStorage.getItem('kitfi.fcsite') || 'astonfly'; } catch (e) { return 'astonfly'; } })(), tool: 'heures', open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
+const ui = {brief: null, briefDay: '', lbView: 'month', fcMode: (() => { try { return localStorage.getItem('kitfi.fcmode') || 'vfr'; } catch (e) { return 'vfr'; } })(), statPeriod: '12m', soloChk: new Set(), soloChkOpen: false, fcSite: (() => { try { return localStorage.getItem('kitfi.fcsite') || 'astonfly'; } catch (e) { return 'astonfly'; } })(), tool: 'heures', acView: 'cal', acMonth: today().slice(0, 7), acYear: today().slice(0, 4), open: new Set(), editFlight: null, editDebrief: null, viewDebrief: null, month: today().slice(0, 7)};
 
 // ---------- Views ----------
 function viewFlights() {
@@ -3430,6 +3437,10 @@ function searchIndex() {
   add('Statistics', 'Logbook', 'stats statistiques heures année year chart', page('factu', () => { ui.lbView = 'stats'; }));
   add('Logbook checks', 'Logbook', 'verification myflightbook pic atterrissages landings erreurs to fix', page('factu', () => { ui.lbView = 'checks'; }));
   add('Import CSV', 'Logbook', 'flightlogger myflightbook activities report import fichier', () => { ui.lbView = 'month'; go('factu'); setTimeout(() => { const f = document.getElementById('flFile'); if (f) f.click(); }, 120); });
+  add('Accounting', 'Page', 'comptabilite compta urssaf tva vat impots taxes', page('compta', () => { ui.acView = 'cal'; }));
+  add('Receipts', 'Accounting', 'encaissements paiements recus virements chiffre affaires urssaf ht', page('compta', () => { ui.acView = 'rec'; }));
+  add('DES', 'Accounting', 'declaration europeenne de services douane canavia intracommunautaire', page('compta', () => { ui.acView = 'des'; }));
+  add('Follow-ups', 'Accounting', 'dossiers suivi demandes urssaf sie impots reclamation', page('compta', () => { ui.acView = 'files'; }));
   add('Weather', 'Page', 'meteo metar taf checkwx', page('meteo'));
   add('Calendar', 'Page', 'agenda briefings google calendar planning', page('briefings'));
   add('New briefing', 'Calendar', 'briefing preparation', () => { go('briefings'); setTimeout(() => ACT.briefNew(), 60); });
@@ -3494,7 +3505,142 @@ function searchOpen() {
 }
 function searchClose() { if (pal.el) { pal.el.remove(); pal.el = null; } }
 
-const VIEWS = {accueil: viewHome, vols: viewFlights, factu: viewBilling, briefings: viewBriefings, debriefs: viewDebriefs, meteo: viewWeather, previsions: viewPrevisions, tools: viewTools, reglages: viewSettings};
+// ---------- Accounting: tax calendar, monthly receipts, EU services statement (DES), follow-ups ----------
+// Micro-entrepreneur rules: turnover is declared to Urssaf when it is received (cash basis, excl. VAT);
+// VAT on services is due on receipt too. Everything stays on this device (and the Drive backup), never in the code.
+const AC_VAT = [20, 10, 5.5, 0];
+const acPrev = ym => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7); };
+const acNext = ym => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7); };
+const acLastDay = ym => { const [y, m] = ym.split('-').map(Number); return ym + '-' + pad(new Date(Date.UTC(y, m, 0)).getUTCDate()); };
+const acHT = r => (+r.ttc || 0) / (1 + (+r.vat || 0) / 100);
+function acRec(ym) { return (S.acct.rec || []).filter(r => String(r.date).startsWith(ym)).sort((a, b) => a.date.localeCompare(b.date)); }
+function acRecTot(prefix) {
+  const t = {ttc: 0, ht: 0, vat: 0, n: 0};
+  for (const r of (S.acct.rec || []).filter(r => String(r.date).startsWith(prefix))) { const h = acHT(r); t.ttc += +r.ttc || 0; t.ht += h; t.vat += (+r.ttc || 0) - h; t.n++; }
+  return t;
+}
+// Clients billed without French VAT and with an EU VAT number: their services go on the DES, by month of the flights
+const acEuClients = () => S.clients.filter(c => c.vatId && !/^FR/i.test(c.vatId));
+function acDesAmount(ym, c) { const g = monthData(ym).find(x => x.c.id === c.id); return g ? g.t.ht : 0; }
+// VAT return due in month ym: monthly CA3 for the previous month, or quarterly CA3 in Jan/Apr/Jul/Oct
+function acVatTask(ym) {
+  const V = S.acct.vat, prev = acPrev(ym), m = +ym.slice(5);
+  if (prev < '2027-01') return null; // up to 2026: annual return (CA12) and half-yearly instalments
+  const monthly = V.period === 'monthly' && V.monthlyFrom && prev >= V.monthlyFrom;
+  if (monthly) return {id: 'vat', t: `VAT return (CA3) · ${monthLabel(prev)}`, d: 'Via Indy. Exact deadline in your professional space (mid-month).'};
+  if ([1, 4, 7, 10].includes(m)) { const q = Math.floor((+prev.slice(5) - 1) / 3) + 1; return {id: 'vat', t: `VAT return (CA3) · Q${q} ${prev.slice(0, 4)}`, d: 'Quarterly return via Indy. Exact deadline in your professional space (mid-month).'}; }
+  return null;
+}
+function acTasks(ym) {
+  const prev = acPrev(ym), out = [], rt = acRecTot(prev);
+  out.push({id: 'urssaf', t: `Urssaf turnover · ${monthLabel(prev)}`, due: acLastDay(ym),
+    d: `Sent automatically by Indy (from the 2nd). Check it matches the receipts excl. VAT of ${monthLabel(prev)}${rt.n ? `: <b>${eur(rt.ht)}</b>` : ' (none entered here)'}.`});
+  for (const c of acEuClients()) {
+    const a = acDesAmount(prev, c);
+    if (a > 0) out.push({id: 'des-' + c.id, desKey: prev + '|' + c.id, t: `DES ${c.name} · ${monthLabel(prev)}`, d: `<b>${Math.round(a).toLocaleString('en-GB')} €</b> excl. VAT · ${esc(c.vatId)} · early in the month on douane.gouv.fr`, link: 'https://www.douane.gouv.fr/service-en-ligne/declaration-europeenne-de-services-des'});
+  }
+  const v = acVatTask(ym); if (v) out.push(v);
+  if (ym === '2027-01' && S.acct.vat.period === 'monthly') out.push({id: 'vatopt', t: 'Renew the monthly VAT option with the SIE', due: '2027-01-31', d: 'Secure messaging of the professional space. The option applies from the next calendar quarter.'});
+  if (ym === '2027-05') out.push({id: 'ca12', t: 'Last annual VAT return (CA12) · 2026', due: '2027-05-04', d: 'Instalments already paid are deducted. Via Indy.'});
+  if (ym.endsWith('-05')) { const y = String(+ym.slice(0, 4) - 1), yt = acRecTot(y); out.push({id: 'ir', t: `Income tax return · ${y} turnover`, d: `Turnover received in ${y} excl. VAT${yt.n ? `: <b>${eur(yt.ht)}</b>` : ''} (check the official calendar for the deadline).`}); }
+  if (ym.endsWith('-12')) out.push({id: 'cfe', t: 'CFE (business property tax)', due: ym.slice(0, 4) + '-12-15', d: 'Notice in the professional space.'});
+  return out;
+}
+function acDueTxt(due) {
+  if (!due) return '';
+  const n = Math.round((new Date(due + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 864e5);
+  return `<span class="verdict ${n < 0 ? 'v-ko' : n <= 7 ? 'v-mid' : 'v-na'}">${n < 0 ? 'Overdue' : n === 0 ? 'Today' : 'by ' + fmtDate(due)}</span>`;
+}
+function acMonthCard(ym, title) {
+  const dm = (S.acct.done[ym] || {}), list = acTasks(ym);
+  const done = Object.fromEntries(list.map(x => [x.id, x.desKey ? !!(S.acct.des || {})[x.desKey] : !!dm[x.id]])), nd = list.filter(x => done[x.id]).length;
+  return `<div class="card"><div class="top"><h3>${title} · ${esc(monthLabel(ym))}</h3><span class="muted">${nd}/${list.length}</span></div>
+    ${list.map(x => `<div class="rv" style="grid-template-columns:auto minmax(0,1fr) auto;align-items:start">
+      <input type="checkbox" ${x.desKey ? `data-acdes="${esc(x.desKey)}"` : `data-acdone="${ym}|${x.id}"`}${done[x.id] ? ' checked' : ''} aria-label="Done: ${esc(x.t)}" style="width:22px;height:22px;margin:2px 0 0">
+      <div${done[x.id] ? ' style="opacity:.55"' : ''}><b>${esc(x.t)}</b><div class="muted" style="font-size:13px">${x.d}${x.link ? ` · <a href="${x.link}" target="_blank" rel="noopener">open ↗</a>` : ''}</div></div>
+      <div>${done[x.id] ? '<span class="verdict v-ok">Done</span>' : acDueTxt(x.due)}</div></div>`).join('')}</div>`;
+}
+function viewAcctCal() {
+  const ym = today().slice(0, 7), V = S.acct.vat;
+  return `${acMonthCard(ym, 'This month')}${acMonthCard(acNext(ym), 'Next month')}
+    <details class="card" data-sec="acvat"${ui.open.has('acvat') ? ' open' : ''}><summary><b>VAT periodicity</b> <span class="muted">· ${V.period === 'monthly' ? 'monthly' + (V.monthlyFrom ? ' from ' + esc(monthLabel(V.monthlyFrom)) : '') : 'quarterly'}</span></summary>
+      <div class="row"><div><label for="ac_vp">Returns (CA3)</label><select id="ac_vp" data-acv="period"><option value="quarterly"${V.period !== 'monthly' ? ' selected' : ''}>Quarterly (default)</option><option value="monthly"${V.period === 'monthly' ? ' selected' : ''}>Monthly (option)</option></select></div>
+      <div><label for="ac_vf">Monthly from</label><input id="ac_vf" type="month" data-acv="monthlyFrom" value="${esc(V.monthlyFrom || '')}"></div></div>
+      ${info('<p>From 1 January 2027 the simplified VAT regime ends: returns become quarterly below €1M turnover, or monthly on option. The option, asked by secure message to the SIE, applies from the first day of the next calendar quarter.</p>')}
+    </details>
+    ${info('<p>Tick each task once done; ticks are kept per month. Urssaf turnover and VAT are declared on <b>receipts</b> (date the money reaches the account), excluding VAT, not on invoices issued.</p>')}`;
+}
+function viewAcctRec() {
+  const ym = ui.acMonth, list = acRec(ym), t = acRecTot(ym), yt = acRecTot(ym.slice(0, 4));
+  const payers = [...new Set([...(S.acct.rec || []).map(r => r.payer), ...S.clients.map(c => c.name)].filter(Boolean))];
+  return `<label for="ac_month">Month</label><input id="ac_month" type="month" value="${esc(ym)}">
+    <div class="card"><div class="muted">Receipts ${esc(monthLabel(ym))}</div>
+      <div class="sub" style="margin-top:4px"><div><span class="muted">Urssaf (excl. VAT)</span><br><b style="font-size:26px">${eur(t.ht)}</b><br><span class="muted">${t.n} payment${t.n !== 1 ? 's' : ''}</span></div>
+      <div><span class="muted">VAT collected</span><br><b style="font-size:26px">${eur(t.vat)}</b><br><span class="muted">${eur(t.ttc)} received</span></div></div>
+      <div class="bar"><button data-act="acCopy">Copy summary</button></div></div>
+    <form class="card" id="acRecForm"><h3>Add a payment received</h3>
+      <div class="row"><div><label for="ac_d">Date received</label><input id="ac_d" name="date" type="date" value="${esc(ym === today().slice(0, 7) ? today() : ym + '-01')}" required></div>
+      <div><label for="ac_p">From</label><input id="ac_p" name="payer" list="ac_payers" required autocomplete="off"><datalist id="ac_payers">${payers.map(p => `<option value="${esc(p)}">`).join('')}</datalist></div></div>
+      <div class="row"><div><label for="ac_a">Amount received (incl. VAT)</label><input id="ac_a" name="ttc" inputmode="decimal" placeholder="4800" required></div>
+      <div><label for="ac_v">VAT</label><select id="ac_v" name="vat">${AC_VAT.map(v => `<option value="${v}">${v ? v.toLocaleString('en-GB') + ' %' : 'None (reverse charge / exempt)'}</option>`).join('')}</select></div></div>
+      <label for="ac_n">Note</label><input id="ac_n" name="note" placeholder="Invoice number…">
+      <div class="bar"><button class="pri" type="submit">Add</button></div></form>
+    ${list.length ? `<div class="card">${list.map(r => `<div class="lb"><div class="muted">${esc(fmtDate(r.date))}</div>
+      <div><b>${esc(r.payer)}</b>${r.note ? `<div class="muted" style="font-size:13px">${esc(r.note)}</div>` : ''}<div class="muted" style="font-size:13px">${eur(+r.ttc)} received · ${+r.vat ? 'VAT ' + (+r.vat).toLocaleString('en-GB') + ' %' : 'no VAT'}</div></div>
+      <div class="right"><b>${eur(acHT(r))}</b><br><button data-act="acRecDel" data-id="${esc(r.id)}" aria-label="Delete" style="color:var(--mute);min-height:32px;padding:0 8px">×</button></div></div>`).join('')}</div>` : '<div class="card muted">No payment entered for this month.</div>'}
+    <div class="card"><div class="top"><h3>Year ${esc(ym.slice(0, 4))}</h3></div><table class="sum">
+      <tr><td>Received excl. VAT (income tax return)</td><td class="right nowrap">${eur(yt.ht)}</td></tr>
+      <tr><td>VAT collected</td><td class="right nowrap">${eur(yt.vat)}</td></tr>
+      <tr><td>Received incl. VAT</td><td class="right nowrap">${eur(yt.ttc)}</td></tr></table></div>
+    ${info('<p>Enter each transfer on the day it reaches the bank account, with the VAT rate of its invoice. The excl. VAT total of the month is the turnover to declare to Urssaf (Indy declares it automatically: compare before it is sent).</p>')}`;
+}
+function viewAcctDes() {
+  const y = ui.acYear, eu = acEuClients();
+  const rows = [];
+  for (let m = 1; m <= 12; m++) { const ym = y + '-' + pad(m); for (const c of eu) { const a = acDesAmount(ym, c); if (a > 0) rows.push({ym, c, a}); } }
+  return `<div class="bar" style="align-items:center"><button data-act="acYear" data-i="-1" aria-label="Previous year">‹</button><b style="font-size:18px">${y}</b><button data-act="acYear" data-i="1" aria-label="Next year">›</button>
+      <a class="btn" href="https://www.douane.gouv.fr/service-en-ligne/declaration-europeenne-de-services-des" target="_blank" rel="noopener">DES online ↗</a></div>
+    ${rows.length ? `<div class="card">${rows.map(r => { const k = r.ym + '|' + r.c.id, f = (S.acct.des || {})[k];
+      return `<div class="rv" style="grid-template-columns:auto minmax(0,1fr) auto">
+        <input type="checkbox" data-acdes="${esc(k)}"${f ? ' checked' : ''} aria-label="Filed" style="width:22px;height:22px;margin:0">
+        <div><b>${esc(monthLabel(r.ym))}</b> · ${esc(r.c.name)}<div class="muted" style="font-size:13px">${esc(r.c.vatId)} · ${eur(r.a)} excl. VAT</div></div>
+        <div class="right"><b>${Math.round(r.a).toLocaleString('en-GB')} €</b><br>${f ? '<span class="verdict v-ok">Filed</span>' : '<span class="verdict v-mid">To file</span>'}</div></div>`; }).join('')}</div>`
+      : `<div class="card muted">No flights billed to an EU client in ${y}.</div>`}
+    <div class="card"><h3>EU clients (no French VAT)</h3>
+      ${S.clients.map(c => `<div class="row" style="align-items:end"><div><label for="ac_vat_${esc(c.id)}">${esc(c.name)}</label><input id="ac_vat_${esc(c.id)}" data-acvat="${esc(c.id)}" value="${esc(c.vatId || '')}" placeholder="EU VAT number, e.g. ESB12345678" style="text-transform:uppercase"></div></div>`).join('')}
+      <p class="muted" style="font-size:13px">A client gets a DES line when it has a non-French VAT number.</p></div>
+    ${info('<p>The DES (European services statement) lists each month the services billed without French VAT to businesses in another EU country (reverse charge), from the first euro. The month is the month the flights took place, not the invoice or payment month. Amounts come from the logbook billing, rounded to the euro.</p>')}`;
+}
+const AC_ST = {open: ['To do', 'v-mid'], wait: ['Waiting for a reply', 'v-na'], done: ['Done', 'v-ok']};
+function viewAcctFiles() {
+  const list = [...(S.acct.files || [])].sort((a, b) => (a.st === 'done') - (b.st === 'done') || String(b.date).localeCompare(String(a.date)));
+  return `${list.map(f => `<div class="card" style="padding:10px 14px">
+      <div class="top" style="margin:0"><input data-acf="${esc(f.id)}" data-k="title" value="${esc(f.title)}" aria-label="Title" style="font-weight:700;border:0;background:none;padding:6px 0;min-height:36px">
+        <button data-act="acFileDel" data-id="${esc(f.id)}" aria-label="Delete ${esc(f.title)}" style="color:var(--mute);padding:0 10px">×</button></div>
+      <div class="row"><div><label style="margin-top:0">Status</label><select data-acf="${esc(f.id)}" data-k="st">${Object.entries(AC_ST).map(([k, [l]]) => `<option value="${k}"${f.st === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div><label style="margin-top:0">Date</label><input type="date" data-acf="${esc(f.id)}" data-k="date" value="${esc(f.date || '')}"></div></div>
+      <input data-acf="${esc(f.id)}" data-k="ref" value="${esc(f.ref || '')}" placeholder="Reference (request number…)" style="margin-top:8px" aria-label="Reference">
+      <textarea data-acf="${esc(f.id)}" data-k="note" placeholder="Next step, who, where…" style="margin-top:8px;min-height:60px" aria-label="Note">${esc(f.note || '')}</textarea>
+      <div style="margin-top:6px"><span class="verdict ${(AC_ST[f.st] || AC_ST.open)[1]}">${(AC_ST[f.st] || AC_ST.open)[0]}</span></div></div>`).join('')
+    || '<div class="card muted">No follow-up. Add the requests in progress (Urssaf, tax office, SIE…) to keep their references and next steps.</div>'}
+    <div class="bar"><button class="pri" data-act="acFileAdd">+ Follow-up</button></div>`;
+}
+function viewAcct() {
+  const tabs = [['cal', 'Calendar'], ['rec', 'Receipts'], ['des', 'DES'], ['files', 'Files']];
+  const open = (S.acct.files || []).filter(f => f.st !== 'done').length;
+  const views = {cal: viewAcctCal, rec: viewAcctRec, des: viewAcctDes, files: viewAcctFiles};
+  return `<div class="top"><h2>Accounting</h2></div>
+    <div class="seg" style="grid-template-columns:repeat(4,1fr);margin:6px 0" role="radiogroup" aria-label="Accounting view">
+      ${tabs.map(([v, l]) => `<label><input type="radio" name="acview" value="${v}"${ui.acView === v ? ' checked' : ''}><span>${l}${v === 'files' && open ? ' (' + open + ')' : ''}</span></label>`).join('')}</div>
+    ${(views[ui.acView] || viewAcctCal)()}`;
+}
+function acSummary(ym) {
+  const list = acRec(ym), t = acRecTot(ym);
+  return [`Receipts ${monthLabel(ym)}`, ...list.map(r => `${fmtDate(r.date)} · ${r.payer} · ${eur(+r.ttc)} received · ${eur(acHT(r))} excl. VAT${r.note ? ' · ' + r.note : ''}`),
+    `Total excl. VAT (Urssaf): ${eur(t.ht)}`, `VAT collected: ${eur(t.vat)}`].join('\n');
+}
+
+const VIEWS = {accueil: viewHome, vols: viewFlights, factu: viewBilling, compta: viewAcct, briefings: viewBriefings, debriefs: viewDebriefs, meteo: viewWeather, previsions: viewPrevisions, tools: viewTools, reglages: viewSettings};
 const HIDDEN_VIEWS = ['vols', 'debriefs']; // hidden for now, kept for later
 function current() {
   let h = location.hash.slice(1);
@@ -3681,6 +3827,11 @@ const ACT = {
     toast(`${sel.length} flight${sel.length !== 1 ? 's' : ''} imported`);
   },
   wxDel(i) { S.wx.stations.splice(i, 1); save(); render(); },
+  acCopy() { copyText(acSummary(ui.acMonth)); },
+  acRecDel(id) { if (!confirm('Delete this payment?')) return; S.acct.rec = S.acct.rec.filter(r => r.id !== id); save(); render(); },
+  acYear(d) { ui.acYear = String(+ui.acYear + d); render(); },
+  acFileAdd() { S.acct.files.unshift({id: uid(), title: 'New follow-up', st: 'open', date: today(), ref: '', note: ''}); save(); render(); },
+  acFileDel(id) { if (!confirm('Delete this follow-up?')) return; S.acct.files = S.acct.files.filter(f => f.id !== id); save(); render(); },
   exportJson() { download(`fi-tools-backup-${today()}.json`, JSON.stringify(S, null, 2), 'application/json'); },
   reset() { if (!confirm('Erase all data on this device?')) return; S = defaults(); save(); render(); toast('Data erased'); }
 };
@@ -3709,6 +3860,13 @@ document.addEventListener('submit', e => {
     if (!/^[A-Z]{4}$/.test(id)) { toast('4-letter ICAO code'); return; }
     if (!S.wx.stations.includes(id)) { S.wx.stations.push(id); save(); }
     fetchWx(); render();
+    return;
+  }
+  if (e.target.id === 'acRecForm') {
+    const v = new FormData(e.target), ttc = parseFloat(String(v.get('ttc')).replace(/\s/g, '').replace(',', '.'));
+    if (!(ttc > 0)) { toast('Invalid amount'); $('#ac_a').focus(); return; }
+    S.acct.rec.push({id: uid(), date: v.get('date'), payer: String(v.get('payer')).trim(), ttc: Math.round(ttc * 100) / 100, vat: +v.get('vat'), note: String(v.get('note') || '').trim()});
+    ui.acMonth = String(v.get('date')).slice(0, 7); save(); render(); toast('Payment added');
     return;
   }
   if (e.target.id === 'debriefForm') {
@@ -3813,6 +3971,13 @@ document.addEventListener('change', e => {
   }
   if (t.name === 'statp') { ui.statPeriod = t.value; render(); }
   if (t.name === 'lbview') { ui.lbView = t.value; render(); }
+  if (t.name === 'acview') { ui.acView = t.value; render(); }
+  if (t.id === 'ac_month' && t.value) { ui.acMonth = t.value; render(); }
+  if (t.dataset.acdone) { const [ym, id] = t.dataset.acdone.split('|'); (S.acct.done[ym] = S.acct.done[ym] || {})[id] = t.checked; save(); render(); }
+  if (t.dataset.acdes) { S.acct.des[t.dataset.acdes] = t.checked; save(); render(); }
+  if (t.dataset.acv) { S.acct.vat[t.dataset.acv] = t.value; save(); render(); }
+  if (t.dataset.acvat) { const c = client(t.dataset.acvat); if (c) { c.vatId = t.value.replace(/\s/g, '').toUpperCase(); save(); render(); } }
+  if (t.dataset.acf) { const f = S.acct.files.find(x => x.id === t.dataset.acf); if (f) { f[t.dataset.k] = t.value.trim(); save(); if (t.dataset.k === 'st') render(); } }
   if (t.id === 'chk_ign') { ui.chkIgn = t.checked; render(); }
   if (t.name === 'bday') { ui.briefDay = t.value; render(); }
   if (t.name === 'bkind' && ui.brief) { ui.brief.kind = t.value; render(); }
